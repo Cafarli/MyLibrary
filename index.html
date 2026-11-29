@@ -169,8 +169,11 @@ body{overflow:hidden;height:100vh}
 .cmp .in{position:absolute;inset:0;display:flex;flex-direction:column}
 .cmp .head{padding:18px 20px 0;flex:none}
 .cmp .head h2{font-size:28px}
-.cmp .row{flex:1;min-height:0;padding:8px 20px 0;box-shadow:none}
-.cmp .statin{flex:1;min-height:0;overflow:auto;padding:12px 20px 14px;scrollbar-width:thin}
+.cmp .row{flex:1;min-height:0;padding:8px 20px 0;box-shadow:none;overflow:hidden}
+.cmp .statin{flex:1;min-height:0;overflow:hidden;padding:12px 20px 14px}
+.dec img{width:100%;height:100%;object-fit:contain;display:block}
+.cmp .months{overflow:visible;grid-template-columns:repeat(12,minmax(0,1fr))}@media(max-width:760px){.cmp .months{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:14px}}.decpv img{height:150px;width:auto}
+.ownimg{border:1px dashed var(--brass);border-radius:12px;padding:12px 14px;margin:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .plate{left:auto;bottom:auto;transform:translate(-50%,-50%);font-size:15px;padding:3px 16px;z-index:5}
 .bk.out,.face.out{transform:translateY(-28px) scale(1.06)!important;box-shadow:6px 18px 24px rgba(0,0,0,.7)}
 .slot{width:30px;height:var(--h,168px);border:0;border-radius:2px 2px 1px 1px;background:linear-gradient(90deg,rgba(0,0,0,.2),rgba(255,255,255,.55) 18%,transparent 42%,rgba(0,0,0,.14)),#ebe2cd;color:#8f7b55;font:700 11px/1 Manrope,sans-serif;display:flex;align-items:flex-end;justify-content:center;padding:0 0 12px;box-shadow:2px 0 3px rgba(0,0,0,.45);transition:transform .25s}
@@ -283,6 +286,7 @@ body{overflow:hidden;height:100vh}
     <h2 id="decT">Rəfə əşya qoy</h2>
     <p class="note">Kitabların arasına suvenir qoyun. Sonra əşyaya toxunub yerini dəyişə və ya silə bilərsiniz.</p>
     <label class="f" style="max-width:340px">Hansı rəfə<select class="inp" id="decSec"></select></label>
+    <div class="ownimg"><b style="flex:1 1 100%">Öz əşyanızın şəkli</b><button type="button" class="btn pri" id="decPaste">📋 Kopyaladığımı yapışdır</button><input type="file" id="decFile" accept="image/*"><span class="note" style="margin:0;flex:1 1 100%" id="decNote">Fiqurunuzun, suvenirinizin şəklini yükləyin və ya kopyalayıb Ctrl+V ilə yapışdırın. Arxa fonu şəffaf (PNG) olan şəkillər rəfdə ən təbii görünür.</span></div>
     <div class="decs" id="decGrid"></div>
     <div class="acts"><button class="btn ghost" data-close>Bağla</button></div>
   </div>
@@ -412,8 +416,8 @@ const DEC={
 };
 const decSVG=(t,cls='')=>{const d=DEC[t];return `<svg class="${cls}" viewBox="0 0 ${d.vw} 100" aria-hidden="true">${d.svg}</svg>`};
 const decW=t=>Math.round(DEC[t].vw/100*DEC[t].h);
-function decItem(d){const t=DEC[d.t];return{w:decW(d.t)+12,html:`<button class="dec${t.glow?' glow':''}" data-dec="${esc(d.id)}" style="width:${decW(d.t)}px;height:${t.h}px" aria-label="${t.n}">${decSVG(d.t)}</button>`}}
-const cleanDecor=a=>Array.isArray(a)?a.filter(d=>d&&DEC[d.t]&&typeof d.id==='string'&&/^[\w-]{1,40}$/.test(d.id)&&DEC[d.t]).map(d=>({id:d.id,t:d.t,sec:BOOKSECS.includes(d.sec)?d.sec:'done',pos:Math.max(0,Math.round(+d.pos||0))})):[];
+function decItem(d){if(d.t==='img'){const h=d.h||130,w=Math.round(h*(d.ar||1));return{w:w+12,html:`<button class="dec" data-dec="${esc(d.id)}" style="width:${w}px;height:${h}px" aria-label="Öz əşyam"><img src="${esc(d.url)}" alt=""></button>`}}const t=DEC[d.t];return{w:decW(d.t)+12,html:`<button class="dec${t.glow?' glow':''}" data-dec="${esc(d.id)}" style="width:${decW(d.t)}px;height:${t.h}px" aria-label="${t.n}">${decSVG(d.t)}</button>`}}
+const cleanDecor=a=>Array.isArray(a)?a.filter(d=>d&&(DEC[d.t]||(d.t==='img'&&okUrl(d.url)))&&typeof d.id==='string'&&/^[\w-]{1,40}$/.test(d.id)).map(d=>{const o={id:d.id,t:d.t,sec:BOOKSECS.includes(d.sec)?d.sec:'done',pos:Math.max(0,Math.round(+d.pos||0))};if(d.t==='img'){o.url=d.url;o.path=typeof d.path==='string'?d.path:'';o.ar=Math.min(4,Math.max(.2,+d.ar||1));o.h=[90,130,170].includes(+d.h)?+d.h:130}return o}):[];
 
 /* ---------- scene ---------- */
 const BOOKSECS=['reading','want','done'],STATS=['monthly','yearly','split'],ORDER=[...BOOKSECS,...STATS];
@@ -509,12 +513,14 @@ function render(){
   const byY={};done.forEach(b=>{const y=yOf(b.end);if(y)(byY[y]=byY[y]||[]).push(b)});const ys=Object.keys(byY).map(Number).sort((a,b)=>a-b);
   SC.split=[{plate:'Bölgülər',html:head('Bölgülər',`${year}`)+`<div class="statin"><div class="split"><div><h3>Format</h3>${bars(cnt('format').map(([k,v])=>[FM[k]||k,v]))}</div><div><h3>Dil</h3>${bars(cnt('lang'))}</div><div><h3>Janr</h3>${bars(genres.slice(0,6))}</div><div><h3>İllər</h3>${bars(ys.slice(-6).reverse().map(y=>[String(y),byY[y].length]))}</div></div></div>`}];
 
-  buildWall(SC);
+  buildWall(SC);fitStats();
   if(focus&&!cmps[focus])focus=cmps[focus.split('.')[0]+'.0']?focus.split('.')[0]+'.0':null;
   cam(false);
   if(query){const hit=$('#wall .hit');if(hit){const c=hit.closest('.cmp').dataset.cmp;if(focus!==c)go(c);const r=hit.parentElement;r.scrollLeft=hit.offsetLeft-r.clientWidth/2}}
   fixColors();
 }
+function fitStats(){document.querySelectorAll('#wall .statin').forEach(el=>{let f=el.firstElementChild;if(!f||!f.classList.contains('fit')){f=document.createElement('div');f.className='fit';while(el.firstChild)f.appendChild(el.firstChild);el.appendChild(f)}
+  f.style.zoom=1;const r=Math.min(1,(el.clientHeight-26)/f.scrollHeight,(el.clientWidth-40)/f.scrollWidth);if(r<1)f.style.zoom=Math.max(.5,r).toFixed(3)})}
 function openMonth(i){const L=MDATA[i]||[];const pg=L.reduce((s,b)=>s+(b.format==='audio'?0:num(b.pages)),0),hr=L.reduce((s,b)=>s+(b.format==='audio'?num(b.hours):0),0);
   $('#det').dataset.id='';$('#det').dataset.dec='';$('#det').innerHTML=`<h2>${MON[i]} ${year}</h2><p>${L.length} kitab${pg?' · '+fmt(pg)+' səhifə':''}${hr?' · '+fmt(hr)+' saat audio':''}</p>${L.length?`<div class="chips">${L.map(b=>`<button class="chip" data-id="${esc(b.id)}">${esc(b.title)}${sc(b)?' · '+s10(sc(b)):''}</button>`).join('')}</div>`:'<p class="note">Bu ay bitirilmiş kitab yoxdur.</p>'}<div class="acts"><button class="btn pri" data-close>Bağla</button></div>`;open('#detOv')}
 
@@ -647,13 +653,29 @@ $('#decBtn').addEventListener('click',()=>{const k=focus?focus.split('.')[0]:'re
 $('#decGrid').addEventListener('click',async e=>{const b=e.target.closest('[data-t]');if(!b)return;const sec=$('#decSec').value;
   const d={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:b.dataset.t,sec,pos:SECN[sec]??999};
   settings={...settings,decor:[...(settings.decor||[]),d]};close('#decOv');await putSettings();const el=[...document.querySelectorAll('#wall [data-dec]')].find(x=>x.dataset.dec===d.id);if(el)go(el.closest('.cmp').dataset.cmp);toast(DEC[d.t].n+' rəfə qoyuldu')});
+async function shrinkPng(blob,max){const url=URL.createObjectURL(blob);try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+  const s=Math.min(1,max/img.width,max/img.height),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const bl=await new Promise(r=>c.toBlob(r,'image/png'));return{blob:bl,data:c.toDataURL('image/png'),ar:img.width/img.height}}finally{URL.revokeObjectURL(url)}}
+async function storeDecorImage(id,img){if(!uid){const small=await shrinkPng(img.blob,220);return{url:small.data,path:''}}const path=`${uid}/decor-${id}.png`;
+  const{error}=await sb.storage.from('covers').upload(path,img.blob,{contentType:'image/png',upsert:true,cacheControl:'31536000'});if(error)throw error;
+  return{url:sb.storage.from('covers').getPublicUrl(path).data.publicUrl,path}}
+async function removeDecorImage(path){if(uid&&path)sb.storage.from('covers').remove([path])}
+async function addImageDecor(blob){$('#decNote').textContent='Şəkil hazırlanır…';try{const img=await shrinkPng(blob,420);const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),sec=$('#decSec').value;
+    const st=await storeDecorImage(id,img);const d={id,t:'img',sec,pos:SECN[sec]??999,url:st.url,path:st.path,ar:Math.round(img.ar*1000)/1000,h:130};
+    settings={...settings,decor:[...(settings.decor||[]),d]};close('#decOv');await putSettings();const el=[...document.querySelectorAll('#wall [data-dec]')].find(x=>x.dataset.dec===id);if(el)go(el.closest('.cmp').dataset.cmp);toast('Əşyanız rəfə qoyuldu')}
+  catch(e){$('#decNote').textContent='Bu şəkli açmaq olmadı. Başqa şəkil seçin.'}}
+$('#decFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)addImageDecor(f)});
+$('#decPaste').addEventListener('click',async()=>{try{const items=await navigator.clipboard.read();for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){addImageDecor(await it.getType(t));return}}$('#decNote').textContent='Yaddaşda şəkil tapılmadı. Əvvəlcə şəkli kopyalayın.'}catch(e){$('#decNote').textContent='Brauzer yaddaşa birbaşa girişə icazə vermədi. Ctrl+V ilə (telefonda uzun basıb "Yapışdır") yapışdırın.'}});
+document.addEventListener('paste',e=>{if(!$('#decOv').classList.contains('open'))return;const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(it){e.preventDefault();addImageDecor(it.getAsFile())}});
 function openDec(id){const d=(settings.decor||[]).find(x=>x.id===id);if(!d)return;
   $('#det').dataset.id='';$('#det').dataset.dec=id;
-  $('#det').innerHTML=`<h2>${DEC[d.t].n}</h2><div class="decpv">${decSVG(d.t)}</div><div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn" data-dm="-1">← Sola</button><button class="btn" data-dm="1">Sağa →</button></div><label class="f" style="margin-top:14px;max-width:340px">Başqa rəfə köçür<select class="inp" id="decMove">${secOpts(d.sec)}</select></label><div class="acts"><button class="btn dan" data-ddel>Rəfdən götür</button><button class="btn pri" data-close>Bağla</button></div>`;open('#detOv')}
+  const own=d.t==='img';$('#det').innerHTML=`<h2>${own?'Öz əşyam':DEC[d.t].n}</h2><div class="decpv">${own?`<img src="${esc(d.url)}" alt="">`:decSVG(d.t)}</div><div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn" data-dm="-1">← Sola</button><button class="btn" data-dm="1">Sağa →</button>${own?`<span class="note" style="margin:0 4px 0 12px;align-self:center">Ölçü:</span>${[[90,'Kiçik'],[130,'Orta'],[170,'Böyük']].map(([v,n])=>`<button class="btn${d.h===v?' pri':''}" data-dsz="${v}">${n}</button>`).join('')}`:''}</div><label class="f" style="margin-top:14px;max-width:340px">Başqa rəfə köçür<select class="inp" id="decMove">${secOpts(d.sec)}</select></label><div class="acts"><button class="btn dan" data-ddel>Rəfdən götür</button><button class="btn pri" data-close>Bağla</button></div>`;open('#detOv')}
 async function decAct(e){const id=$('#det').dataset.dec,i=(settings.decor||[]).findIndex(x=>x.id===id);if(i<0)return;const d={...settings.decor[i]};
   const mv=e.target.closest('[data-dm]');
+  const sz=e.target.closest('[data-dsz]');
   if(mv){const n=SECN[d.sec]??0;d.pos=Math.max(0,Math.min(n,Math.min(d.pos,n)+ +mv.dataset.dm))}
-  else if(e.target.closest('[data-ddel]')){settings={...settings,decor:settings.decor.filter(x=>x.id!==id)};close('#detOv');await putSettings();toast('Əşya rəfdən götürüldü');return}
+  else if(sz){d.h=+sz.dataset.dsz;document.querySelectorAll('#det [data-dsz]').forEach(b=>b.classList.toggle('pri',b===sz))}
+  else if(e.target.closest('[data-ddel]')){if(d.path)removeDecorImage(d.path);settings={...settings,decor:settings.decor.filter(x=>x.id!==id)};close('#detOv');await putSettings();toast('Əşya rəfdən götürüldü');return}
   else return;
   const dec=[...settings.decor];dec[i]=d;settings={...settings,decor:dec};await putSettings()}
 $('#det').addEventListener('change',async e=>{if(e.target.id!=='decMove')return;const id=$('#det').dataset.dec,i=settings.decor.findIndex(x=>x.id===id);if(i<0)return;const dec=[...settings.decor];dec[i]={...dec[i],sec:e.target.value,pos:SECN[e.target.value]??999};settings={...settings,decor:dec};close('#detOv');await putSettings();const el=[...document.querySelectorAll('#wall [data-dec]')].find(x=>x.dataset.dec===id);if(el)go(el.closest('.cmp').dataset.cmp)});
