@@ -25,3 +25,7 @@ create policy "update own covers" on storage.objects for update to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "delete own covers" on storage.objects for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Əlavə (2026-11-30): şəkilləri silmək/yeniləmək üçün öz qovluğunu oxumaq icazəsi
+create policy "read own covers" on storage.objects for select to authenticated
+  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
