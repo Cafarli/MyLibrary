@@ -215,6 +215,35 @@ body{overflow:hidden;height:100vh}
 .auth{width:min(440px,100%);margin-top:12vh}.auth .tabs{display:flex;gap:8px;margin:6px 0 14px}.auth .chip.on{background:linear-gradient(#e2b45c,#b9852f);color:#24150a;border-color:#e9c477}.auth .f{margin-bottom:12px}
 #authOv{background:rgba(5,3,2,.55);backdrop-filter:blur(3px)}
 .acct{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
+
+/* ---- journal & knowledge workspace ---- */
+#workBtn{white-space:nowrap}
+.wsDlg{width:min(1100px,100%);max-height:92vh;overflow:auto}
+.wsNav{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.wsNav .chip.on{background:linear-gradient(#e2b45c,#b9852f);color:#24150a;border-color:#e9c477}
+.wsTools{display:flex;gap:10px;align-items:center;margin:10px 0 16px}
+.wsTools .inp{flex:1;min-width:140px}
+.wsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wsCard{border:1px solid var(--line);background:rgba(10,7,4,.35);border-radius:12px;padding:14px;min-width:0}
+.wsCard h3{font-size:19px;color:var(--brass2);margin:0 0 6px}
+.wsCard p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0}
+.wsMeta{font-size:12px;color:var(--muted);margin:4px 0}
+.wsForm{border:1px solid #6b4a24;border-radius:12px;padding:14px;margin:14px 0 18px;background:rgba(216,169,79,.045)}
+.wsForm h3{margin:0 0 12px;color:var(--brass2)}
+.wsForm .grid{margin-bottom:10px}
+.wsCard .acts{margin-top:10px}
+.wsStat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.wsStat>div{padding:12px;border:1px solid var(--line);border-radius:10px}
+.wsStat b{display:block;font:600 26px "Cormorant Garamond",serif;color:var(--brass2)}
+.wsStat span{font-size:12px;color:var(--muted)}
+.wsMap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wsMapNode{border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(10,7,4,.3)}
+.wsMapNode b{color:var(--brass2)}
+.wsEmpty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+.wsLink{border:0;background:none;padding:0;color:var(--brass2);text-decoration:underline;cursor:pointer;font:inherit}
+.wsDanger{color:#ffb19f}
+@media(max-width:760px){#workBtn{font-size:12px;padding:0 7px}}\n@media(max-width:700px){.wsGrid,.wsMap{grid-template-columns:1fr}.wsStat{grid-template-columns:repeat(2,minmax(0,1fr))}.wsTools{flex-wrap:wrap}}
+
 </style>
 </head>
 <body>
@@ -226,6 +255,7 @@ body{overflow:hidden;height:100vh}
     <select class="inp" id="yr" aria-label="İl"></select>
     <button class="btn pri" id="addBtn">+ Kitab</button>
     <button class="btn" id="decBtn">+ Əşya</button>
+    <button class="btn" id="workBtn">Jurnal və bilik</button>
   </div>
 </header>
 
@@ -257,7 +287,7 @@ body{overflow:hidden;height:100vh}
       <label class="f">Başlama tarixi<input class="inp" id="fStart" type="date"></label>
       <label class="f" id="wEnd">Bitirmə tarixi<input class="inp" id="fEnd" type="date"></label>
       <div class="f full"><span>Qiymət (10 üzərindən)</span><div class="score"><input type="range" id="fScore" min="0" max="10" step="0.5" value="0" aria-label="Qiymət"><output id="fScoreOut">—</output><button type="button" class="btn ghost" id="fScoreClr">Qiymətsiz</button></div></div>
-      <label class="f full">İncələmə<textarea class="inp big" id="fReview" placeholder="Kitab nədən bəhs edir, nəyi bəyəndiniz, nəyi bəyənmədiniz, kimə tövsiyə edərdiniz…"></textarea></label>
+      <label class="f full">Kitab incələməsi<textarea class="inp big" id="fReview" placeholder="Kitabın əsas arqumentləri, məzmunu, güclü və zəif tərəfləri…"></textarea></label><label class="f full">Şəxsi refleksiya<textarea class="inp big" id="fReflection" placeholder="Bu kitab məndə nəyi dəyişdi? Hansı nəticəni çıxardım?"></textarea></label>
       <label class="f full">Sevdiyim sitat<textarea class="inp" id="fQuote" placeholder="Yadda qalan cümlə və ya parça"></textarea></label>
     </div>
     <p class="note" id="fErr" role="alert"></p>
@@ -273,7 +303,7 @@ body{overflow:hidden;height:100vh}
 <div class="ov" id="bakOv" role="dialog" aria-modal="true" aria-labelledby="bakT">
   <div class="dlg">
     <h2 id="bakT">Hesab və ehtiyat nüsxə</h2>
-    <div class="acct"><span>Hesab: <b id="who"></b></span><button class="btn" id="logout">Çıxış</button></div><p class="note" id="saveNote">Məlumatlar yüklənir…</p><p class="note">Kitablar onsuz da serverdə saxlanılır. Əlavə ehtiyat üçün faylı yükləyə bilərsiniz. Claude-dakı köhnə kitabxanadan köçürmək üçün oradakı ehtiyat mətnini aşağıdakı "Bərpa et" sahəsinə yapışdırın.</p>
+    <div class="acct"><span>Hesab: <b id="who"></b></span><button class="btn" id="logout">Çıxış</button></div><p class="note" id="saveNote">Məlumatlar yüklənir…</p><div class="ownimg" id="legacyBox" hidden><b>Köhnə brauzer keşində ehtiyat məlumat var</b><p class="note">Əvvəlki versiya məlumatların bir nüsxəsini bu brauzerdə saxlayırdı. Sinxronlaşdırılmamış dəyişiklik itirməmək üçün əvvəlcə fayl kimi ixrac et, sonra istəsən keşdən sil.</p><button class="btn pri" id="legacyExport">Köhnə keşi ixrac et</button><button class="btn dan" id="legacyClear">Köhnə keşi sil</button></div><p class="note">Kitablar onsuz da serverdə saxlanılır. Əlavə ehtiyat üçün faylı yükləyə bilərsiniz. Claude-dakı köhnə kitabxanadan köçürmək üçün oradakı ehtiyat mətnini aşağıdakı "Bərpa et" sahəsinə yapışdırın.</p>
     <textarea class="inp" id="bakOut" readonly style="width:100%;min-height:120px"></textarea>
     <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="bakFile">Fayl kimi yüklə</button><button class="btn" id="bakCopy">Kopyala</button></div><label class="f" style="margin-top:14px">Fayldan bərpa et<input type="file" id="bakUp" accept=".json,application/json"></label>
     <label class="f" style="margin-top:14px">Bərpa et (mətni bura yapışdırın)<textarea class="inp" id="bakIn"></textarea></label>
@@ -292,11 +322,31 @@ body{overflow:hidden;height:100vh}
     <div class="acts"><button class="btn ghost" data-close>Bağla</button></div>
   </div>
 </div>
+
+<div class="ov" id="workspaceOv" role="dialog" aria-modal="true" aria-labelledby="wsTitle">
+  <div class="dlg wsDlg">
+    <h2 id="wsTitle">Jurnal və bilik sistemi</h2>
+    <p class="note">Kitabxanadakı məlumatlardan şəxsi qeydlər, sitatlar, mövzular və illik intellektual hesabat yaradın.</p>
+    <div class="wsTools"><input class="inp" id="wsSearch" type="search" placeholder="Kitab, sitat, qeyd, şəxs və mövzu üzrə axtar"><button class="btn ghost" data-close>Bağla</button></div>
+    <nav class="wsNav" id="wsNav">
+      <button class="chip on" data-ws-view="dashboard">İcmal</button>
+      <button class="chip" data-ws-view="quotes">Sitatlar</button>
+      <button class="chip" data-ws-view="notes">Oxu qeydləri</button>
+      <button class="chip" data-ws-view="reviews">İncələmələr</button>
+      <button class="chip" data-ws-view="people">Şəxslər</button>
+      <button class="chip" data-ws-view="topics">Ensiklopediya</button>
+      <button class="chip" data-ws-view="map">Bilik xəritəsi</button>
+      <button class="chip" data-ws-view="report">İllik hesabat</button>
+    </nav>
+    <div id="wsBody"></div>
+  </div>
+</div>
+
 <div class="ov" id="authOv" role="dialog" aria-modal="true" aria-labelledby="authT">
   <form class="dlg auth" id="authF" novalidate>
     <h2 id="authT">Kitabxanam</h2>
     <p class="note" id="authSub">Kitablarınızı görmək üçün daxil olun.</p>
-    <div class="tabs" id="authTabs"><button type="button" class="chip on" data-m="in">Daxil ol</button><button type="button" class="chip" data-m="up">Qeydiyyat</button></div>
+    
     <label class="f" id="aEmailW">Email<input class="inp" id="aEmail" type="email" autocomplete="email" required></label>
     <label class="f">Şifrə<input class="inp" id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
     <p class="note" id="aMsg" role="alert"></p>
@@ -324,12 +374,12 @@ const isHex=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 const colOf=b=>isHex(b.color)?b.color:PAL[hash(b.id+'|'+b.title)%PAL.length];
 const txtOf=c=>{const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>150?'#2a1a0c':'#f2e4c4'};
 const SB_URL='https://wxvijzzjvbvqlvqychbk.supabase.co',SB_KEY='sb_publishable_tt0PICdeP5j-ZwCCqwVN-Q_Pig0hj20';
-const okUrl=u=>typeof u==='string'&&(u.startsWith(SB_URL+'/storage/v1/object/public/covers/')||u.startsWith('data:image/')||u.startsWith('blob:'));
+const okUrl=u=>typeof u==='string'&&(u.startsWith(SB_URL+'/storage/v1/object/public/covers/')||u.startsWith(SB_URL+'/storage/v1/object/sign/covers/')||u.startsWith('data:image/')||u.startsWith('blob:'));
 const yOf=d=>d?+d.slice(0,4):null, mOf=d=>d?+d.slice(5,7)-1:null;
 const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
 const fmt=n=>Math.round(n).toLocaleString('az-AZ').replace(/,/g,' ');
 
-let books=new Map(), settings={goals:{},decor:[]}, year=CY, query='', selMonth=null;
+let books=new Map(), settings={goals:{},decor:[],quotes:[],notes:[],people:[],topics:[],reports:{}}, legacyCache=null, year=CY, query='', selMonth=null;
 let sb=null, uid=null, mode='loading', editing=null, pendingCover=undefined;
 
 $('#fLang').innerHTML=LANGS.map(l=>`<option>${l}</option>`).join('');
@@ -342,8 +392,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 
 /* ---------- storage ---------- */
 const LS='kitabxanam-cache-v1';
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');books=new Map((d.books||[]).map(b=>[b.id,b]));settings={goals:{...(d.settings?.goals||{})},decor:cleanDecor(d.settings?.decor)}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({books:[...books.values()],settings}))}catch(e){toast('Bu brauzerdə yadda saxlamaq mümkün olmadı')}}
+function loadLocal(){books=new Map();settings={goals:{},decor:[],quotes:[],notes:[],people:[],topics:[],reports:{}};legacyCache=null;try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d&&Array.isArray(d.books))legacyCache=d}catch(e){}}
+function saveLocal(){}
 const nowISO=()=>new Date().toISOString();
 const sbErr=e=>{const m=String(e?.message||e||'');return /JWT|session|token/i.test(m)?'Sessiya bitib, yenidən daxil olun':/fetch|network/i.test(m)?'İnternet bağlantısı yoxdur':m};
 async function putBook(b){b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();
@@ -352,27 +402,68 @@ async function delBook(b){books.delete(b.id);render();saveLocal();
   if(!uid)return;const{error}=await sb.from('books').delete().eq('id',b.id);if(error)toast('Silinmədi: '+sbErr(error));if(b.coverPath)sb.storage.from('covers').remove([b.coverPath])}
 async function putSettings(){render();saveLocal();if(!uid)return;const{error}=await sb.from('settings').upsert({user_id:uid,data:settings,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
 let loading=false;
+async function refreshPrivateImages(){
+  if(!uid)return;
+  const bucket=sb.storage.from('covers');
+  const signed=async path=>{if(typeof path!=='string'||!path.startsWith(uid+'/'))return null;const{data,error}=await bucket.createSignedUrl(path,86400);return error?null:data?.signedUrl||null};
+  const jobs=[...books.values()].map(async b=>{
+    let path=b.coverPath||'';
+    if(!path&&typeof b.cover==='string'&&b.cover.startsWith(SB_URL+'/storage/v1/object/public/covers/')){
+      try{path=decodeURIComponent(new URL(b.cover).pathname.split('/object/public/covers/')[1]||'')}catch(e){}
+    }
+    if(path){const url=await signed(path);if(url){b.coverPath=path;b.cover=url}}
+  });
+  await Promise.all(jobs);
+  const decJobs=(settings.decor||[]).map(async d=>{
+    let path=d.path||'';
+    if(!path&&typeof d.url==='string'&&d.url.startsWith(SB_URL+'/storage/v1/object/public/covers/')){
+      try{path=decodeURIComponent(new URL(d.url).pathname.split('/object/public/covers/')[1]||'')}catch(e){}
+    }
+    if(path){const url=await signed(path);if(url){d.path=path;d.url=url}}
+  });
+  await Promise.all(decJobs);
+}
+function cleanStr(v,n=4000){return typeof v==='string'?v.slice(0,n):''}
+function normalizeWorkspace(){
+  const arr=(v)=>Array.isArray(v)?v:[];
+  settings.quotes=arr(settings.quotes).filter(x=>x&&typeof x.id==='string'&&typeof x.text==='string').map(x=>({...x,text:cleanStr(x.text,6000),bookId:cleanStr(x.bookId,80),page:cleanStr(String(x.page??''),30),topics:Array.isArray(x.topics)?x.topics.slice(0,20).map(t=>cleanStr(t,80)):[],comment:cleanStr(x.comment,2000)}));
+  settings.notes=arr(settings.notes).filter(x=>x&&typeof x.id==='string'&&typeof x.text==='string').map(x=>({...x,text:cleanStr(x.text,6000),bookId:cleanStr(x.bookId,80),type:x.type==='research'?'research':'unclear',status:['pending','working','answered','closed'].includes(x.status)?x.status:'pending',page:cleanStr(String(x.page??''),30)}));
+  settings.people=arr(settings.people).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string').map(x=>({...x,name:cleanStr(x.name,160),role:cleanStr(x.role,160),country:cleanStr(x.country,100),birth:cleanStr(x.birth,40),death:cleanStr(x.death,40),bio:cleanStr(x.bio,6000),notes:cleanStr(x.notes,4000),bookIds:Array.isArray(x.bookIds)?x.bookIds.slice(0,50):[]}));
+  settings.topics=arr(settings.topics).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string').map(x=>({...x,name:cleanStr(x.name,160),description:cleanStr(x.description,4000),synthesis:cleanStr(x.synthesis,6000),bookId:cleanStr(x.bookId,80),related:Array.isArray(x.related)?x.related.slice(0,30).map(t=>cleanStr(t,160)):[]}));
+  settings.reports=settings.reports&&typeof settings.reports==='object'?settings.reports:{};settings.migratedQuoteBookIds=Array.isArray(settings.migratedQuoteBookIds)?settings.migratedQuoteBookIds:[];
+}
+async function migrateLegacyQuotes(){
+  let changed=false;const migrated=new Set(settings.migratedQuoteBookIds||[]);
+  for(const b of books.values()){
+    const text=cleanStr(b.quote,6000).trim();
+    if(text&&!migrated.has(b.id)){
+      if(!settings.quotes.some(q=>q.legacyBookId===b.id))settings.quotes.push({id:'legacy-'+b.id,legacyBookId:b.id,text,bookId:b.id,page:'',topics:[],comment:'',createdAt:b.createdAt||Date.now()});
+      migrated.add(b.id);changed=true;
+    }
+  }
+  if(changed){settings.migratedQuoteBookIds=[...migrated];await putSettings()}
+}
 async function loadAll(){if(loading||!uid)return;loading=true;
   try{const[a,s2]=await Promise.all([sb.from('books').select('id,data'),sb.from('settings').select('data').maybeSingle()]);
-    if(a.error)throw a.error;books=new Map(a.data.map(r=>[r.id,r.data]));const d=s2.data?.data||{};settings={goals:{...(d.goals||{})},decor:cleanDecor(d.decor)};
-    mode='sb';$('#saveNote').textContent='Kitablarınız Supabase hesabınızda saxlanılır: brauzer təmizlənsə də itməyəcək.';saveLocal();render()}
+    if(a.error)throw a.error;books=new Map(a.data.map(r=>[r.id,r.data]));const d=s2.data?.data||{};
+    settings={goals:{...(d.goals||{})},decor:cleanDecor(d.decor),quotes:Array.isArray(d.quotes)?d.quotes:[],notes:Array.isArray(d.notes)?d.notes:[],people:Array.isArray(d.people)?d.people:[],topics:Array.isArray(d.topics)?d.topics:[],reports:d.reports&&typeof d.reports==='object'?d.reports:{},migratedQuoteBookIds:Array.isArray(d.migratedQuoteBookIds)?d.migratedQuoteBookIds:[]};
+    await refreshPrivateImages();normalizeWorkspace();await migrateLegacyQuotes();
+    mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()}
   catch(e){toast('Kitablar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
   finally{loading=false}}
 let authMode='in';
-function showAuth(m){authMode=m;$('#aMsg').textContent='';document.querySelectorAll('#authTabs .chip').forEach(c=>c.classList.toggle('on',c.dataset.m===m));
-  $('#authTabs').hidden=m==='reset';$('#aEmailW').hidden=m==='reset';$('#aForgot').hidden=m!=='in';
-  $('#aGo').textContent=m==='up'?'Qeydiyyatdan keç':m==='reset'?'Yeni şifrəni saxla':'Daxil ol';
-  $('#authSub').textContent=m==='up'?'Hesab yaradın. Kitablarınız yalnız sizə görünəcək.':m==='reset'?'Yeni şifrənizi yazın.':'Kitablarınızı görmək üçün daxil olun.';
+function showAuth(m){authMode=m;$('#aMsg').textContent='';
+  $('#aEmailW').hidden=m==='reset';$('#aForgot').hidden=m!=='in';
+  $('#aGo').textContent=m==='reset'?'Yeni şifrəni saxla':'Daxil ol';
+  $('#authSub').textContent=m==='reset'?'Yeni şifrənizi yazın.':'Kitablarınızı görmək üçün daxil olun.';
   $('#aPass').autocomplete=m==='in'?'current-password':'new-password';$('#authOv').classList.add('open');setTimeout(()=>(m==='reset'?$('#aPass'):$('#aEmail')).focus(),50)}
-$('#authTabs').addEventListener('click',e=>{const c=e.target.closest('[data-m]');if(c)showAuth(c.dataset.m)});
-const AZ=m=>/Invalid login/i.test(m)?'Email və ya şifrə yanlışdır.':/not confirmed/i.test(m)?'Email təsdiqlənməyib: poçtunuza gələn linkə basın.':/already registered|already exists/i.test(m)?'Bu email artıq qeydiyyatdadır. "Daxil ol" seçin.':/at least 6|Password should/i.test(m)?'Şifrə ən azı 6 simvol olmalıdır.':/rate limit/i.test(m)?'Çox cəhd oldu, bir az sonra yenidən yoxlayın.':/Signups not allowed|disabled/i.test(m)?'Yeni qeydiyyat bağlıdır.':m;
+
+const AZ=m=>/Invalid login/i.test(m)?'Email və ya şifrə yanlışdır.':/not confirmed/i.test(m)?'Email təsdiqlənməyib: poçtunuza gələn linkə basın.':/already registered|already exists/i.test(m)?'Bu email artıq qeydiyyatdadır. "Daxil ol" seçin.':/at least 6|Password should/i.test(m)?'Şifrə ən azı 6 simvol olmalıdır.':/rate limit/i.test(m)?'Çox cəhd oldu, bir az sonra yenidən yoxlayın.':m;
 $('#authF').addEventListener('submit',async e=>{e.preventDefault();const em=$('#aEmail').value.trim(),pw=$('#aPass').value,msg=$('#aMsg');
-  if(authMode!=='reset'&&!/^\S+@\S+\.\S+$/.test(em)){msg.textContent='Email ünvanını düzgün yazın.';return}
+  if(!/^\S+@\S+\.\S+$/.test(em)){msg.textContent='Email ünvanını düzgün yazın.';return}
   if(pw.length<6){msg.textContent='Şifrə ən azı 6 simvol olmalıdır.';return}
   $('#aGo').disabled=true;msg.textContent='Gözləyin…';
   try{if(authMode==='in'){const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error}
-    else if(authMode==='up'){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
-      if(!data.session){msg.textContent='Təsdiq məktubu göndərildi. Poçtunuzdakı linkə basın, sonra burada daxil olun.';return}}
     else{const{error}=await sb.auth.updateUser({password:pw});if(error)throw error;toast('Şifrə yeniləndi');$('#authOv').classList.remove('open');loadAll()}}
   catch(err){msg.textContent=AZ(String(err.message||err))}
   finally{$('#aGo').disabled=false}});
@@ -380,11 +471,11 @@ $('#aForgot').addEventListener('click',async()=>{const em=$('#aEmail').value.tri
   const{error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('#aMsg').textContent=error?AZ(error.message):'Şifrəni yeniləmək üçün link poçtunuza göndərildi.'});
 function onSession(ev,ses){if(ev==='PASSWORD_RECOVERY'){uid=ses?.user?.id||null;showAuth('reset');return}
   if(ses?.user){const fresh=uid!==ses.user.id;uid=ses.user.id;$('#who').textContent=ses.user.email||'';if(authMode!=='reset')$('#authOv').classList.remove('open');if(fresh)loadAll()}
-  else{uid=null;books=new Map();settings={goals:{},decor:[]};mode='loading';render();showAuth('in')}}
+  else{uid=null;books=new Map();settings={goals:{},decor:[],quotes:[],notes:[],people:[],topics:[],reports:{}};mode='loading';render();showAuth('in')}}
 async function init(){
   render();
   if(!window.supabase){$('#authOv').classList.add('open');$('#aMsg').textContent='Lazımi fayl yüklənmədi. İnterneti yoxlayıb səhifəni yeniləyin.';return}
-  loadLocal();render();
+  loadLocal();$('#legacyBox').hidden=!legacyCache;render();
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((ev,ses)=>setTimeout(()=>onSession(ev,ses),0));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&uid)loadAll()});
@@ -547,7 +638,7 @@ function openForm(b,status){editing=b||null;pendingCover=undefined;pendingPal=nu
   $('#formT').textContent=b?'Kitabı redaktə et':'Yeni kitab';$('#fErr').textContent='';$('#fFile').value='';
   const v=b||{status:status||'reading',format:'paper',lang:'Azərbaycan',start:status==='want'?'':todayISO(),end:status==='done'?todayISO():''};
   $('#fTitle').value=v.title||'';$('#fAuthor').value=v.author||'';$('#fStatus').value=v.status;$('#fFormat').value=v.format||'paper';$('#fLang').value=v.lang||'Azərbaycan';
-  $('#fGenre').value=v.genre||'';$('#fPages').value=v.pages||'';$('#fHours').value=v.hours||'';$('#fStart').value=v.start||'';$('#fEnd').value=v.end||'';$('#fReview').value=v.review??v.note??'';$('#fQuote').value=v.quote||'';
+  $('#fGenre').value=v.genre||'';$('#fPages').value=v.pages||'';$('#fHours').value=v.hours||'';$('#fStart').value=v.start||'';$('#fEnd').value=v.end||'';$('#fReview').value=v.review??v.note??'';$('#fReflection').value=v.reflection||'';$('#fQuote').value=v.quote||'';
   $('#fColor').value=b?colOf(b):PAL[Math.random()*PAL.length|0];setScore(sc(v));setPv(v.cover);syncForm();open('#formOv');$('#fTitle').focus()}
 async function shrink(file){const url=URL.createObjectURL(file);try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
   const s=Math.min(1,420/img.width,630/img.height),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
@@ -577,7 +668,7 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();
   if(start&&end&&end<start){$('#fErr').textContent='Bitirmə tarixi başlama tarixindən əvvəl ola bilməz.';return}
   const b={...(editing||{}),id:editing?editing.id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),createdAt:editing?.createdAt||Date.now(),
     title,author:$('#fAuthor').value.trim(),status:st,format:$('#fFormat').value,lang:$('#fLang').value,genre:$('#fGenre').value.trim(),
-    pages:num($('#fPages').value)||null,hours:num($('#fHours').value)||null,start,end,score:+$('#fScore').value,review:$('#fReview').value.trim(),quote:$('#fQuote').value.trim(),color:$('#fColor').value};delete b.rating;delete b.note;
+    pages:num($('#fPages').value)||null,hours:num($('#fHours').value)||null,start,end,score:+$('#fScore').value,review:$('#fReview').value.trim(),reflection:$('#fReflection').value.trim(),quote:$('#fQuote').value.trim(),color:$('#fColor').value};delete b.rating;delete b.note;
   if(editing&&editing.status!==st)b.order=Date.now();if(st!=='done')b.end='';if(pendingPal){b.accent=pendingPal.accent;b.ar=pendingPal.ar}else if(pendingCover===null){b.ar=null;b.accent=''}
   $('#fSave').disabled=true;
   try{const oldPath=editing?.coverPath;
@@ -591,9 +682,9 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();
 async function uploadCover(id,blob){if(!uid)return null;const path=`${uid}/${id}-${Date.now().toString(36)}.jpg`;
   const{error}=await sb.storage.from('covers').upload(path,blob,{contentType:'image/jpeg',upsert:false,cacheControl:'31536000'});
   if(error){toast('Şəkil serverə yüklənmədi ('+sbErr(error)+'), kitabla birlikdə saxlanıldı');return null}
-  return{path,url:sb.storage.from('covers').getPublicUrl(path).data.publicUrl}}
+  const{data:signed,error:sErr}=await sb.storage.from('covers').createSignedUrl(path,86400);if(sErr)throw sErr;return{path,url:signed.signedUrl}}
 /* ---------- detail ---------- */
-function openDet(id){const b=books.get(id);if(!b)return;const rows=[];
+function openDet(id){const b=books.get(id);if(!b)return;const rows=[];const qCount=settings.quotes.filter(x=>x.bookId===id).length,nCount=settings.notes.filter(x=>x.bookId===id).length;
   rows.push(['Vəziyyət',ST[b.status]]);rows.push(['Format',FM[b.format]||'—']);rows.push(['Dil',b.lang||'—']);if(b.genre)rows.push(['Janr',b.genre]);
   if(b.pages)rows.push(['Səhifə',b.pages]);if(b.format==='audio'&&b.hours)rows.push(['Dinləmə müddəti',s10(b.hours)+' saat']);
   const df=d=>d?`${+d.slice(8,10)} ${MON[mOf(d)]} ${yOf(d)}`:'';
@@ -601,12 +692,13 @@ function openDet(id){const b=books.get(id);if(!b)return;const rows=[];
   if(b.start&&b.end)rows.push(['Oxuma müddəti',Math.max(1,Math.round((new Date(b.end)-new Date(b.start))/864e5)+1)+' gün']);
   
   $('#det').innerHTML=`<div class="det"><div class="bigc">${coverHTML(b)}</div><div><span class="tag">${esc(ST[b.status])}</span>${b.format==='audio'?'<span class="tag">Audiokitab</span>':''}<h2 style="margin-top:8px">${esc(b.title)}</h2><p class="au">${esc(b.author||'Müəllif qeyd edilməyib')}</p>
-    <dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}${sc(b)?`<dt>Qiymət</dt><dd><b style="color:var(--brass2);font-size:18px">${s10(sc(b))}</b> / 10${sbar(sc(b))}</dd>`:''}</dl>${(b.review??b.note)?`<h3>İncələmə</h3><div class="review">${esc(b.review??b.note)}</div>`:''}${b.quote?`<h3>Sevdiyim sitat</h3><blockquote class="quote">${esc(b.quote)}</blockquote>`:''}</div></div>
+    <dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}${sc(b)?`<dt>Qiymət</dt><dd><b style="color:var(--brass2);font-size:18px">${s10(sc(b))}</b> / 10${sbar(sc(b))}</dd>`:''}</dl>${(b.review??b.note)?`<h3>Kitab incələməsi</h3><div class="review">${esc(b.review??b.note)}</div>`:''}${b.reflection?`<h3>Şəxsi refleksiya</h3><div class="review">${esc(b.reflection)}</div>`:''}${b.quote?`<h3>Sevdiyim sitat</h3><blockquote class="quote">${esc(b.quote)}</blockquote>`:''}<p class="note">Jurnal: ${qCount} sitat · ${nCount} qeyd</p><button class="btn" data-open-ws>Jurnal qeydlərinə bax</button></div></div>
     <div class="acts" style="justify-content:flex-start"><span class="note" style="margin:0 6px 0 0;align-self:center">Rəfdə yeri:</span><button class="btn" data-mv="-1">← Sola</button><button class="btn" data-mv="1">Sağa →</button></div><div class="acts">${b.status==='reading'?'<button class="btn pri" data-quick="done">Bitirdim ✓</button><button class="btn" data-quick="want">Siyahıya qaytar</button>':b.status==='want'?'<button class="btn pri" data-quick="reading">Oxumağa başladım</button><button class="btn" data-quick="done">Artıq oxumuşam</button>':'<button class="btn" data-quick="reading">Yenidən oxuyuram</button>'}<button class="btn dan" data-del>Sil</button><button class="btn" data-edit>Redaktə et</button><button class="btn pri" data-close>Bağla</button></div>
     <div class="confirm" id="cf"><p style="margin:0 0 10px">"${esc(b.title)}" kitabxanadan silinsin? Bunu geri qaytarmaq olmayacaq.</p><button class="btn dan" data-del2>Bəli, sil</button> <button class="btn ghost" data-nodel>Xeyr</button></div>`;
   $('#det').dataset.id=id;$('#det').dataset.dec='';open('#detOv')}
 $('#det').addEventListener('click',async e=>{const ch=e.target.closest('.chip[data-id]');if(ch){openDet(ch.dataset.id);return}if($('#det').dataset.dec){decAct(e);return}const b=books.get($('#det').dataset.id);if(!b)return;
-  if(e.target.closest('[data-edit]')){close('#detOv');openForm(b)}
+  if(e.target.closest('[data-open-ws]')){close('#detOv');$('#wsSearch').value='';renderWorkspace('quotes');open('#workspaceOv')}
+  else if(e.target.closest('[data-edit]')){close('#detOv');openForm(b)}
   else if(e.target.closest('[data-mv]'))moveBook(b,+e.target.closest('[data-mv]').dataset.mv);
   else if(e.target.closest('[data-del]'))$('#cf').classList.add('show');
   else if(e.target.closest('[data-nodel]'))$('#cf').classList.remove('show');
@@ -660,7 +752,7 @@ async function shrinkPng(blob,max){const url=URL.createObjectURL(blob);try{const
   const bl=await new Promise(r=>c.toBlob(r,'image/png'));return{blob:bl,data:c.toDataURL('image/png'),ar:img.width/img.height}}finally{URL.revokeObjectURL(url)}}
 async function storeDecorImage(id,img){if(!uid){const small=await shrinkPng(img.blob,220);return{url:small.data,path:''}}const path=`${uid}/decor-${id}.png`;
   const{error}=await sb.storage.from('covers').upload(path,img.blob,{contentType:'image/png',upsert:false,cacheControl:'31536000'});if(error)throw error;
-  return{url:sb.storage.from('covers').getPublicUrl(path).data.publicUrl,path}}
+  const{data:signed,error:sErr}=await sb.storage.from('covers').createSignedUrl(path,86400);if(sErr)throw sErr;return{url:signed.signedUrl,path}}
 async function removeDecorImage(path){if(uid&&path)sb.storage.from('covers').remove([path])}
 async function addImageDecor(blob){$('#decNote').textContent='Şəkil hazırlanır…';try{const img=await shrinkPng(blob,420);const id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),sec=$('#decSec').value;
     const st=await storeDecorImage(id,img);const d={id,t:'img',sec,pos:SECN[sec]??999,url:st.url,path:st.path,ar:Math.round(img.ar*1000)/1000,h:130};
@@ -689,12 +781,88 @@ $('#bakBtn2').addEventListener('click',async()=>{$('#bakMsg').textContent='';$('
 $('#bakCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#bakOut').value);$('#bakMsg').textContent='Kopyalandı.'}catch(e){$('#bakOut').select();$('#bakMsg').textContent='Mətni seçdim, Ctrl+C ilə kopyalayın.'}});
 $('#bakDo').addEventListener('click',async()=>{let d;try{d=JSON.parse($('#bakIn').value)}catch(e){$('#bakMsg').textContent='Mətn düzgün deyil. Ehtiyat nüsxəni tam yapışdırın.';return}
   const list=Array.isArray(d.books)?d.books.filter(b=>b&&typeof b.id==='string'&&/^[\w-]{1,60}$/.test(b.id)&&typeof b.title==='string'):[];
-  if(d.settings&&d.settings.goals){const ids=new Set((settings.decor||[]).map(x=>x.id));settings={...settings,goals:{...settings.goals,...d.settings.goals},decor:[...(settings.decor||[]),...cleanDecor(d.settings.decor).filter(x=>!ids.has(x.id))]};await putSettings()}
+  if(d.settings&&typeof d.settings==='object'){
+    const ids=new Set((settings.decor||[]).map(x=>x.id)), merge=(key)=>{const have=new Set((settings[key]||[]).map(x=>x.id));settings[key]=[...(settings[key]||[]),...(Array.isArray(d.settings[key])?d.settings[key].filter(x=>x&&typeof x.id==='string'&&!have.has(x.id)):[])]};
+    settings={...settings,goals:{...settings.goals,...(d.settings.goals||{})},decor:[...(settings.decor||[]),...cleanDecor(d.settings.decor).filter(x=>!ids.has(x.id))],reports:{...settings.reports,...(d.settings.reports||{})}};
+    ['quotes','notes','people','topics'].forEach(merge);normalizeWorkspace();await putSettings()}
   let n=0;for(const b of list){n++;$('#bakMsg').textContent=`Köçürülür: ${n} / ${list.length}…`;delete b.coverId;
     if(typeof b.cover==='string'&&b.cover.startsWith('data:image/')&&uid){try{const up=await uploadCover(b.id,await(await fetch(b.cover)).blob());if(up){b.cover=up.url;b.coverPath=up.path}}catch(e){}}
     if(!okUrl(b.cover)){b.cover='';b.coverPath=''}await putBook(b)}
   $('#bakMsg').textContent=list.length+' kitab bərpa edildi.'});
 
+
+
+/* ---------- journal & knowledge workspace ---------- */
+let wsView='dashboard',wsLastView='dashboard';
+const wsId=()=>`w${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`;
+const wsBookName=id=>{const b=books.get(id);return b?b.title:'Kitabla əlaqələndirilməyib'};
+const wsBookSelect=(id='')=>`<option value="">Kitab seçin (istəyə bağlı)</option>${[...books.values()].sort((a,b)=>a.title.localeCompare(b.title,'az')).map(b=>`<option value="${esc(b.id)}"${b.id===id?' selected':''}>${esc(b.title)}${b.author?' — '+esc(b.author):''}</option>`).join('')}`;
+const wsBookMulti=()=>[...books.values()].sort((a,b)=>a.title.localeCompare(b.title,'az')).map(b=>`<option value="${esc(b.id)}">${esc(b.title)}${b.author?' — '+esc(b.author):''}</option>`).join('');
+const wsMeta=(a,b)=>`<div class="wsMeta">${esc(a||'')} ${b?`· ${esc(b)}`:''}</div>`;
+const wsEmpty=t=>`<div class="wsEmpty">${esc(t)}</div>`;
+function renderWorkspace(view=wsView){
+  wsView=view;if(view!=='search')wsLastView=view;
+  document.querySelectorAll('#wsNav [data-ws-view]').forEach(x=>x.classList.toggle('on',x.dataset.wsView===view));
+  const body=$('#wsBody'),q=$('#wsSearch').value.trim().toLocaleLowerCase('az');
+  const all=[...books.values()];
+  const quoteCards=arr=>arr.length?arr.map(x=>`<article class="wsCard"><h3>“${esc(x.text)}”</h3>${wsMeta(wsBookName(x.bookId),[x.page?'səh. '+x.page:'',...(x.topics||[])].filter(Boolean).join(' · '))}${x.comment?`<p>${esc(x.comment)}</p>`:''}<div class="acts"><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button><button class="btn dan" data-ws-del="quotes" data-id="${esc(x.id)}">Sil</button></div></article>`).join('') : wsEmpty('Hələ sitat əlavə edilməyib.');
+  const noteCards=arr=>arr.length?arr.map(x=>`<article class="wsCard"><h3>${x.type==='research'?'Sonradan araşdır':'Anlamadığım məqam'}</h3>${wsMeta(wsBookName(x.bookId),[x.page?'səh. '+x.page:'',({pending:'Araşdırılmayıb',working:'Araşdırılır',answered:'Cavab tapılıb',closed:'Bağlanıb'})[x.status]||''].filter(Boolean).join(' · '))}<p>${esc(x.text)}</p><div class="acts"><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button><button class="btn dan" data-ws-del="notes" data-id="${esc(x.id)}">Sil</button></div></article>`).join(''):wsEmpty('Hələ oxu qeydi yoxdur.');
+  const personCards=arr=>arr.length?arr.map(x=>`<article class="wsCard"><h3>${esc(x.name)}</h3>${wsMeta([x.role,x.country,[x.birth,x.death].filter(Boolean).join('–')].filter(Boolean).join(' · '))}${x.bio?`<p>${esc(x.bio)}</p>`:''}${x.notes?`<p><b>Şəxsi qeydlər:</b> ${esc(x.notes)}</p>`:''}${x.bookIds?.length?`<div class="wsMeta">Əlaqəli kitablar: ${x.bookIds.map(id=>wsBookName(id)).map(esc).join(' · ')}</div>`:''}<div class="acts"><button class="btn dan" data-ws-del="people" data-id="${esc(x.id)}">Sil</button></div></article>`).join(''):wsEmpty('Şəxslər bazası hələ boşdur.');
+  const topicCards=arr=>arr.length?arr.map(x=>`<article class="wsCard"><h3>${esc(x.name)}</h3>${x.description?`<p>${esc(x.description)}</p>`:''}${x.synthesis?`<p><b>Mənim izahım:</b> ${esc(x.synthesis)}</p>`:''}${wsMeta(x.bookId?wsBookName(x.bookId):'Mənbə kitab göstərilməyib',(x.related||[]).join(' · '))}<div class="acts"><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Mənbə kitabı aç</button><button class="btn dan" data-ws-del="topics" data-id="${esc(x.id)}">Sil</button></div></article>`).join(''):wsEmpty('Ensiklopediyaya hələ mövzu əlavə edilməyib.');
+  if(view==='search'&&q){
+    const results=[];
+    all.filter(b=>(b.title+' '+(b.author||'')+' '+(b.review||'')+' '+(b.reflection||'')).toLocaleLowerCase('az').includes(q)).forEach(b=>results.push(`<article class="wsCard"><h3>Kitab: ${esc(b.title)}</h3>${wsMeta(b.author||'',b.review?'İncələmə mövcuddur':'')}<button class="btn" data-ws-book="${esc(b.id)}">Kitabı aç</button></article>`));
+    settings.quotes.filter(x=>(x.text+' '+(x.comment||'')+' '+(x.topics||[]).join(' ')).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Sitat: ${esc(x.text)}</h3>${wsMeta(wsBookName(x.bookId))}<button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button></article>`));
+    settings.notes.filter(x=>x.text.toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Oxu qeydi</h3><p>${esc(x.text)}</p>${wsMeta(wsBookName(x.bookId))}</article>`));
+    settings.people.filter(x=>(x.name+' '+x.role+' '+x.bio).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Şəxs: ${esc(x.name)}</h3>${wsMeta(x.role,x.country)}<p>${esc(x.bio)}</p></article>`));
+    settings.topics.filter(x=>(x.name+' '+x.description+' '+x.synthesis).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Mövzu: ${esc(x.name)}</h3><p>${esc(x.synthesis||x.description)}</p></article>`));
+    body.innerHTML=results.length?`<p class="note">${results.length} nəticə tapıldı.</p><div class="wsGrid">${results.join('')}</div>`:wsEmpty('Uyğun nəticə tapılmadı.');
+    return;
+  }
+  if(view==='dashboard'){
+    body.innerHTML=`<div class="wsStat"><div><b>${settings.quotes.length}</b><span>Sitat</span></div><div><b>${settings.notes.length}</b><span>Oxu qeydi</span></div><div><b>${settings.people.length}</b><span>Şəxs</span></div><div><b>${settings.topics.length}</b><span>Ensiklopediya mövzusu</span></div></div>
+      <div class="wsGrid"><article class="wsCard"><h3>Oxu jurnalın</h3><p>Kitab oxuyarkən başa düşmədiyin məqamları və sonradan araşdırmaq istədiklərini itirmədən qeyd et.</p><button class="btn" data-ws-view="notes">Qeydlərə keç</button></article>
+      <article class="wsCard"><h3>Sitat arxivi</h3><p>Bütün kitablardan seçdiyin sitatları bir yerdə saxla, mənbə kitabına və səhifəsinə bağla.</p><button class="btn" data-ws-view="quotes">Sitatlara keç</button></article>
+      <article class="wsCard"><h3>Şəxslər və anlayışlar</h3><p>Müəllifləri, tarixi şəxsləri və öyrəndiyin anlayışları öz ensiklopediyanda birləşdir.</p><button class="btn" data-ws-view="people">Şəxslər bazası</button> <button class="btn" data-ws-view="topics">Ensiklopediya</button></article>
+      <article class="wsCard"><h3>İntellektual hesabat</h3><p>Oxuduqlarını saymaqla kifayətlənmə: ilin sonunda öyrəndiklərini, dəyişən fikirlərini və növbəti istiqamətini yaz.</p><button class="btn" data-ws-view="report">Hesabata bax</button></article></div>`;
+  }else if(view==='quotes'){
+    body.innerHTML=`<form class="wsForm" data-ws-form="quote"><h3>Yeni sitat əlavə et</h3><div class="grid"><label class="f full">Sitat *<textarea class="inp" name="text" required maxlength="6000"></textarea></label><label class="f">Mənbə kitabı<select class="inp" name="bookId">${wsBookSelect()}</select></label><label class="f">Səhifə<input class="inp" name="page" maxlength="30" placeholder="məs. 124"></label><label class="f full">Mövzular (vergüllə ayır)<input class="inp" name="topics" placeholder="hakimiyyət, diplomatiya, dövlətçilik"></label><label class="f full">Şəxsi şərhin<textarea class="inp" name="comment"></textarea></label></div><div class="acts"><button class="btn pri">Sitatı saxla</button></div></form><div class="wsGrid">${quoteCards(settings.quotes.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)))}</div>`;
+  }else if(view==='notes'){
+    body.innerHTML=`<form class="wsForm" data-ws-form="note"><h3>Oxu zamanı qeyd et</h3><div class="grid"><label class="f">Qeyd növü<select class="inp" name="type"><option value="research">Sonradan araşdır</option><option value="unclear">Anlamadığım məqam</option></select></label><label class="f">Mənbə kitabı<select class="inp" name="bookId">${wsBookSelect()}</select></label><label class="f">Səhifə<input class="inp" name="page" maxlength="30"></label><label class="f">Status<select class="inp" name="status"><option value="pending">Araşdırılmayıb</option><option value="working">Araşdırılır</option><option value="answered">Cavab tapılıb</option><option value="closed">Bağlanıb</option></select></label><label class="f full">Sual və ya qeyd *<textarea class="inp" name="text" required maxlength="6000"></textarea></label></div><div class="acts"><button class="btn pri">Qeydi saxla</button></div></form><div class="wsGrid">${noteCards(settings.notes.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)))}</div>`;
+  }else if(view==='reviews'){
+    const rev=all.filter(b=>String(b.review??b.note??'').trim()||String(b.reflection||'').trim()).sort((a,b)=>(b.end||'').localeCompare(a.end||''));
+    body.innerHTML=rev.length?`<div class="wsGrid">${rev.map(b=>`<article class="wsCard"><h3>${esc(b.title)}</h3>${wsMeta(b.author||'Müəllif qeyd edilməyib',b.end||'') }${(b.review??b.note)?`<p><b>Kitab incələməsi:</b><br>${esc(b.review??b.note)}</p>`:''}${b.reflection?`<p><b>Şəxsi refleksiya:</b><br>${esc(b.reflection)}</p>`:''}<div class="acts"><button class="btn" data-ws-editbook="${esc(b.id)}">İncələməni redaktə et</button><button class="btn" data-ws-book="${esc(b.id)}">Kitabı aç</button></div></article>`).join('')}</div>`:wsEmpty('Hələ heç bir kitab üçün incələmə yazılmayıb.');
+  }else if(view==='people'){
+    body.innerHTML=`<form class="wsForm" data-ws-form="person"><h3>Şəxs əlavə et</h3><div class="grid"><label class="f">Ad və soyad *<input class="inp" name="name" required maxlength="160"></label><label class="f">Rol / sahə<input class="inp" name="role" placeholder="Dövlət xadimi, müəllif, hərbçi..."></label><label class="f">Ölkə<input class="inp" name="country"></label><label class="f">Doğum – vəfat<input class="inp" name="dates" placeholder="1881–1938"></label><label class="f full">Əlaqəli kitablar (Ctrl/⌘ ilə bir neçəsini seç)<select class="inp" name="bookIds" multiple size="4">${wsBookMulti()}</select></label><label class="f full">Bioqrafiya<textarea class="inp" name="bio"></textarea></label><label class="f full">Şəxsi qeydlər<textarea class="inp" name="notes"></textarea></label></div><div class="acts"><button class="btn pri">Şəxsi saxla</button></div></form><div class="wsGrid">${personCards(settings.people.slice().sort((a,b)=>a.name.localeCompare(b.name,'az')))}</div>`;
+  }else if(view==='topics'){
+    body.innerHTML=`<form class="wsForm" data-ws-form="topic"><h3>Ensiklopediyaya anlayış əlavə et</h3><div class="grid"><label class="f">Anlayış / mövzu *<input class="inp" name="name" required maxlength="160" placeholder="məs. Realpolitik"></label><label class="f">Mənbə kitabı<select class="inp" name="bookId">${wsBookSelect()}</select></label><label class="f full">Ümumi izah<textarea class="inp" name="description" placeholder="Anlayış nə deməkdir?"></textarea></label><label class="f full">Mənim sintez etdiyim bilik<textarea class="inp" name="synthesis" placeholder="Müxtəlif kitablardan çıxardığım nəticə, öz izahım..."></textarea></label><label class="f full">Əlaqəli mövzular (adlarını vergüllə ayır)<input class="inp" name="related" placeholder="geosiyasət, diplomatiya"></label></div><div class="acts"><button class="btn pri">Mövzunu saxla</button></div></form><div class="wsGrid">${topicCards(settings.topics.slice().sort((a,b)=>a.name.localeCompare(b.name,'az')))}</div>`;
+  }else if(view==='map'){
+    const topics=settings.topics;
+    body.innerHTML=topics.length?`<p class="note">Xəritə hazırda mövzuların əl ilə qurulmuş əlaqələrini göstərir. Mövzu əlavə edərkən əlaqəli mövzuların adını yaz.</p><div class="wsMap">${topics.map(t=>`<div class="wsMapNode"><b>${esc(t.name)}</b><p>${esc(t.description||t.synthesis||'')}</p><div class="wsMeta">Əlaqələr: ${esc((t.related||[]).join(' · ')||'Hələ əlaqə yoxdur')}</div>${t.bookId&&books.has(t.bookId)?`<div class="wsMeta">Mənbə: ${esc(wsBookName(t.bookId))}</div>`:''}</div>`).join('')}</div>`:wsEmpty('Bilik xəritəsi üçün əvvəlcə ensiklopediyaya mövzular əlavə et.');
+  }else if(view==='report'){
+    const done=all.filter(b=>b.status==='done'&&yOf(b.end)===year),pages=done.reduce((n,b)=>n+num(b.pages),0),hours=done.reduce((n,b)=>n+(b.format==='audio'?num(b.hours):0),0);
+    const r=settings.reports?.[year]||{};
+    body.innerHTML=`<div class="wsStat"><div><b>${done.length}</b><span>Oxunan kitab</span></div><div><b>${fmt(pages)}</b><span>Səhifə</span></div><div><b>${fmt(hours)}</b><span>Audiokitab saatı</span></div><div><b>${settings.quotes.filter(x=>{const b=books.get(x.bookId);return b&&yOf(b.end)===year}).length}</b><span>Kitablardan sitat</span></div></div><form class="wsForm" data-ws-form="report"><h3>${year} — intellektual inkişaf hesabatı</h3><label class="f">Əsas öyrəndiklərim<textarea class="inp" name="lessons">${esc(r.lessons||'')}</textarea></label><label class="f">Düşüncəmdə dəyişənlər / əsas nəticələr<textarea class="inp" name="reflection">${esc(r.reflection||'')}</textarea></label><label class="f">Gələn il üçün intellektual istiqamət<textarea class="inp" name="next">${esc(r.next||'')}</textarea></label><div class="acts"><button class="btn pri">Hesabatı saxla</button></div></form>`;
+  }
+}
+$('#workBtn').addEventListener('click',()=>{if(!uid){toast('Əvvəlcə hesabınıza daxil olun');return}$('#wsSearch').value='';renderWorkspace('dashboard');open('#workspaceOv')});
+$('#wsNav').addEventListener('click',e=>{const b=e.target.closest('[data-ws-view]');if(b)renderWorkspace(b.dataset.wsView)});
+$('#wsBody').addEventListener('click',async e=>{
+  const v=e.target.closest('[data-ws-view]');if(v){renderWorkspace(v.dataset.wsView);return}
+  const del=e.target.closest('[data-ws-del]');if(del){const k=del.dataset.wsDel,id=del.dataset.id;if(!confirm('Bu qeydi silmək istəyirsiniz?'))return;settings[k]=(settings[k]||[]).filter(x=>x.id!==id);await putSettings();renderWorkspace();return}
+  const bk=e.target.closest('[data-ws-book]');if(bk){const b=books.get(bk.dataset.wsBook);if(b){close('#workspaceOv');openDet(b.id)}return}
+  const edit=e.target.closest('[data-ws-editbook]');if(edit){const b=books.get(edit.dataset.wsEditbook);if(b){close('#workspaceOv');openForm(b)}}
+});
+$('#wsSearch').addEventListener('input',()=>renderWorkspace($('#wsSearch').value.trim()?'search':wsLastView));
+$('#wsBody').addEventListener('submit',async e=>{
+  const f=e.target.closest('[data-ws-form]');if(!f)return;e.preventDefault();const fd=new FormData(f),d=Object.fromEntries(fd.entries()),type=f.dataset.wsForm;
+  if(type==='quote'){if(!d.text.trim())return;settings.quotes.unshift({id:wsId(),text:d.text.trim(),bookId:d.bookId||'',page:d.page.trim(),topics:d.topics.split(',').map(x=>x.trim()).filter(Boolean),comment:d.comment.trim(),createdAt:Date.now()})}
+  if(type==='note'){if(!d.text.trim())return;settings.notes.unshift({id:wsId(),type:d.type,bookId:d.bookId||'',page:d.page.trim(),status:d.status,text:d.text.trim(),createdAt:Date.now()})}
+  if(type==='person'){if(!d.name.trim())return;const dates=d.dates.split(/[–-]/).map(x=>x.trim());settings.people.push({id:wsId(),name:d.name.trim(),role:d.role.trim(),country:d.country.trim(),birth:dates[0]||'',death:dates[1]||'',bio:d.bio.trim(),notes:d.notes.trim(),bookIds:fd.getAll('bookIds')})}
+  if(type==='topic'){if(!d.name.trim())return;settings.topics.push({id:wsId(),name:d.name.trim(),bookId:d.bookId||'',description:d.description.trim(),synthesis:d.synthesis.trim(),related:d.related.split(',').map(x=>x.trim()).filter(Boolean)})}
+  if(type==='report'){settings.reports={...(settings.reports||{}),[year]:{lessons:d.lessons||'',reflection:d.reflection||'',next:d.next||'',updatedAt:Date.now()}}}
+  normalizeWorkspace();await putSettings();renderWorkspace();toast('Məlumat saxlanıldı.');
+});
 
 /* ---------- background library ---------- */
 function drawBg(){const c=$('#bg');if(!c.getContext)return;const W=innerWidth,H=innerHeight;c.width=W;c.height=H;const g=c.getContext('2d');
@@ -727,7 +895,9 @@ let bgT;addEventListener('resize',()=>{clearTimeout(bgT);bgT=setTimeout(()=>{dra
 $('#bChips').innerHTML=ORDER.map(k=>`<button class="chip" data-go="${k}">${NAMES[k]}</button>`).join('');
 $('#bakFile').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#bakOut').value],{type:'application/json'}));a.download='kitabxanam-ehtiyat-'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove()});
 $('#bakUp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#bakIn').value=await f.text();$('#bakDo').click()});
-$('#logout').addEventListener('click',async()=>{close('#bakOv');try{localStorage.removeItem(LS)}catch(e){}await sb.auth.signOut()});
+$('#legacyExport').addEventListener('click',()=>{if(!legacyCache)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(legacyCache)],{type:'application/json'}));a.download='kitabxanam-kohne-brauzer-keshi-'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('#legacyClear').addEventListener('click',()=>{if(!confirm('Köhnə brauzer keşini silmək istəyirsiniz? Əvvəlcə ixrac etdiyinizə əmin olun.'))return;try{localStorage.removeItem(LS)}catch(e){}legacyCache=null;$('#legacyBox').hidden=true;toast('Köhnə keş silindi')});
+$('#logout').addEventListener('click',async()=>{close('#bakOv');await sb.auth.signOut()});
 drawBg();render();
 init();
 }
