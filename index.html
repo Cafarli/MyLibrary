@@ -45,7 +45,7 @@ button{cursor:pointer}
 .head h2{font-size:clamp(24px,3vw,32px);color:var(--ink);text-shadow:0 2px 6px rgba(0,0,0,.6)}
 .head .sub{color:#e3d1b0;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .head .sub b{color:var(--brass2)}
-.row{display:flex;align-items:flex-end;gap:3px;min-height:236px;padding:22px 16px 0;box-shadow:inset 0 -10px 14px -6px rgba(0,0,0,.45);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#5a341c transparent;perspective:900px}
+.row{position:relative;isolation:isolate;background:linear-gradient(180deg,rgba(255,214,133,.105),rgba(255,190,90,.035) 42%,transparent 78%);box-shadow:inset 0 12px 24px -18px rgba(255,210,130,.95),inset 0 -10px 14px -6px rgba(0,0,0,.45),0 -5px 22px rgba(255,190,95,.10);display:flex;align-items:flex-end;gap:3px;min-height:236px;padding:22px 16px 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#5a341c transparent;perspective:900px}.row:before{content:'';position:absolute;z-index:-1;left:0;right:0;top:0;height:58%;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,rgba(255,220,150,.16),rgba(255,190,95,.055) 48%,transparent 78%);}
 .plank{height:26px;margin:0 -18px;background:linear-gradient(#a06838 0,#7a4a28 18%,#5a341c 55%,#331c0e);box-shadow:0 16px 26px rgba(0,0,0,.65);position:relative;z-index:2}
 .bk{flex:none;position:relative;width:var(--w);height:var(--h);border:0;border-radius:3px 3px 1px 1px;padding:14px 0;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.16) 16%,transparent 38%,transparent 70%,rgba(0,0,0,.35)),var(--c);color:var(--t);box-shadow:2px 0 3px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.25);transition:transform .25s ease,box-shadow .25s;transform-origin:bottom}
 .bk::before,.bk::after{content:"";position:absolute;left:3px;right:3px;height:3px;border-top:1px solid var(--a,rgba(240,207,134,.75));border-bottom:1px solid var(--a,rgba(240,207,134,.55))}
@@ -225,6 +225,12 @@ body{overflow:hidden;height:100vh}
 .wsTools .inp{flex:1;min-width:140px}
 .wsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .wsList{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.wsList .wsCard{width:100%}
+.wsPagination{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0 6px}
+.wsPagination button{min-width:38px;height:36px;border:1px solid var(--line);border-radius:9px;background:#26180e;color:var(--ink);padding:0 11px}
+.wsPagination button[aria-current="page"]{background:linear-gradient(#e2b45c,#b9852f);color:#24150a;border-color:#e9c477;font-weight:800}
+.wsPagination button:disabled{opacity:.35;cursor:default}
+.wsPagination span{color:var(--muted);font-size:13px}
+
 .wsExpand{margin:6px 0 0}.wsExpand summary{color:var(--brass2);cursor:pointer;font-weight:700;list-style:none;display:inline-flex;align-items:center;gap:6px}.wsExpand summary::-webkit-details-marker{display:none}.wsExpand summary:before{content:"＋"}.wsExpand[open] summary:before{content:"−"}.wsExpand .fullText{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;margin:8px 0 0}.wsExpandableText{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;hyphens:none}.wsToggle{display:inline;background:none;border:0;padding:0;color:var(--brass2);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.wsToggle:hover{text-decoration:underline}
 .wsMapWrap{position:relative;min-height:560px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at center,rgba(216,169,79,.09),rgba(10,7,4,.5) 70%);padding:12px}
 .wsMapCanvas{position:relative;width:100%;min-width:680px;height:520px}.wsMapCanvas svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -882,7 +888,24 @@ const wsMapInfoHTML=item=>{
   const hasBook=item.bookId&&books.has(item.bookId);
   return `<div class="wsInfo"><div class="wsInfoHead"><h3>${esc(item.name)}</h3>${wsCatTag(item)}</div>${txt?`<div class="wsInfoSec"><h4>İzah</h4><div>${txt}</div></div>`:''}${wsTimelineHTML(item)}${rel?`<div class="wsInfoSec"><h4>Əlaqəli anlayışlar</h4><div class="chips">${rel}</div></div>`:''}<div class="wsInfoSec"><h4>Mənbə kitab</h4>${hasBook?`<div class="wsInfoBook"><span>${esc(wsBookName(item.bookId))}</span><button type="button" class="btn" data-ws-book="${esc(item.bookId)}">Kitabı aç</button></div>`:'<span class="note">Qeyd edilməyib</span>'}</div></div>`};
 const wsEmpty=t=>`<div class="wsEmpty">${esc(t)}</div>`;
+
+const wsPageState={};
+function wsApplyPagination(){
+  const body=$('#wsBody');
+  body.querySelectorAll('.wsList').forEach((list,index)=>{
+    const items=[...list.children].filter(el=>el.classList.contains('wsCard'));
+    if(items.length<=8)return;
+    const key=(wsView||'view')+':'+index, pages=Math.ceil(items.length/8);
+    let page=Math.min(wsPageState[key]||1,pages);
+    wsPageState[key]=page;
+    items.forEach((el,i)=>el.hidden=i<((page-1)*8)||i>=(page*8));
+    let nav=list.nextElementSibling;
+    if(!nav||!nav.classList.contains('wsPagination')){nav=document.createElement('div');nav.className='wsPagination';list.insertAdjacentElement('afterend',nav);}
+    nav.innerHTML=`<button type="button" data-ws-page="${page-1}" ${page===1?'disabled':''}>Əvvəlki</button><span>${page} / ${pages} · ${items.length} nəticə</span><button type="button" data-ws-page="${page+1}" ${page===pages?'disabled':''}>Növbəti</button>`;
+  });
+}
 function renderWorkspace(view=wsView){
+  if(view!==wsView||view==='search')Object.keys(wsPageState).forEach(k=>delete wsPageState[k]);
   wsView=view;if(view!=='search')wsLastView=view;if(view!=='topics')wsTopicEdit=null;
   document.querySelectorAll('#wsNav [data-ws-view]').forEach(x=>x.classList.toggle('on',x.dataset.wsView===view));
   const body=$('#wsBody'),q=$('#wsSearch').value.trim().toLocaleLowerCase('az');
@@ -893,12 +916,13 @@ function renderWorkspace(view=wsView){
   const topicCards=arr=>arr.length?arr.map(x=>`<article class="wsCard"><h3>${esc(x.name)}</h3>${wsCatTag(x)}${(x.description||x.synthesis)?`<p>${wsExpandableRich([{text:x.description},{label:'Mənim izahım:',text:x.synthesis}],230)}</p>`:''}${wsTimelineHTML(x)}<div class="wsMeta">Mənbə kitab: ${x.bookId&&books.has(x.bookId)?esc(wsBookName(x.bookId)):'göstərilməyib'}</div>${(x.related||[]).length?`<div class="wsMeta">Əlaqəli anlayışlar: ${x.related.map(esc).join(' · ')}</div>`:''}<div class="acts"><button class="btn" data-ws-edit-topic data-id="${esc(x.id)}">Redaktə et</button><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Mənbə kitabı aç</button><button class="btn dan" data-ws-del="topics" data-id="${esc(x.id)}">Sil</button></div></article>`).join(''):wsEmpty('Ensiklopediyaya hələ mövzu əlavə edilməyib.');
   if(view==='search'&&q){
     const results=[];
-    all.filter(b=>(b.title+' '+(b.author||'')+' '+(b.review||'')+' '+(b.reflection||'')).toLocaleLowerCase('az').includes(q)).forEach(b=>results.push(`<article class="wsCard"><h3>Kitab: ${esc(b.title)}</h3>${wsMeta(b.author||'',b.review?'İncələmə mövcuddur':'')}<button class="btn" data-ws-book="${esc(b.id)}">Kitabı aç</button></article>`));
-    settings.quotes.filter(x=>(x.text+' '+(x.comment||'')+' '+(x.topics||[]).join(' ')).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Sitat: ${esc(x.text)}</h3>${wsMeta(wsBookName(x.bookId))}<button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button></article>`));
-    settings.notes.filter(x=>x.text.toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Oxu qeydi</h3><p>${esc(x.text)}</p>${wsMeta(wsBookName(x.bookId))}</article>`));
-    settings.people.filter(x=>(x.name+' '+x.role+' '+x.bio).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Şəxs: ${esc(x.name)}</h3>${wsMeta(x.role,x.country)}<p>${esc(x.bio)}</p></article>`));
-    settings.topics.filter(x=>(x.name+' '+x.description+' '+x.synthesis).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Mövzu: ${esc(x.name)}</h3><p>${esc(x.synthesis||x.description)}</p></article>`));
+    all.filter(b=>(b.title+' '+(b.author||'')+' '+(b.review||'')+' '+(b.reflection||'')).toLocaleLowerCase('az').includes(q)).forEach(b=>results.push(`<article class="wsCard"><h3>Kitab: ${esc(b.title)}</h3>${wsMeta(b.author||'',b.review?'İncələmə mövcuddur':'')}<div class="acts"><button class="btn" data-ws-editbook="${esc(b.id)}">Redaktə et</button><button class="btn" data-ws-book="${esc(b.id)}">Kitabı aç</button></div></article>`));
+    settings.quotes.filter(x=>(x.text+' '+(x.comment||'')+' '+(x.topics||[]).join(' ')).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Sitat: ${esc(x.text)}</h3>${wsMeta(wsBookName(x.bookId))}<div class="acts"><button class="btn" data-ws-quick-edit="quotes" data-id="${esc(x.id)}">Redaktə et</button><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button></div></article>`));
+    settings.notes.filter(x=>x.text.toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Oxu qeydi</h3><p>${esc(x.text)}</p>${wsMeta(wsBookName(x.bookId))}<div class="acts"><button class="btn" data-ws-quick-edit="notes" data-id="${esc(x.id)}">Redaktə et</button><button class="btn" data-ws-book="${esc(x.bookId)}" ${books.has(x.bookId)?'':'disabled'}>Kitabı aç</button></div></article>`));
+    settings.people.filter(x=>(x.name+' '+x.role+' '+x.bio).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Şəxs: ${esc(x.name)}</h3>${wsMeta(x.role,x.country)}<p>${esc(x.bio)}</p><div class="acts"><button class="btn" data-ws-quick-edit="people" data-id="${esc(x.id)}">Redaktə et</button></div></article>`));
+    settings.topics.filter(x=>(x.name+' '+x.description+' '+x.synthesis).toLocaleLowerCase('az').includes(q)).forEach(x=>results.push(`<article class="wsCard"><h3>Mövzu: ${esc(x.name)}</h3><p>${esc(x.synthesis||x.description)}</p><div class="acts"><button class="btn" data-ws-edit-topic data-id="${esc(x.id)}">Redaktə et</button><button class="btn" data-ws-view="topics">Ensiklopediyada aç</button></div></article>`));
     body.innerHTML=results.length?`<p class="note">${results.length} nəticə tapıldı.</p><div class="wsList">${results.join('')}</div>`:wsEmpty('Uyğun nəticə tapılmadı.');
+    wsApplyPagination();
     return;
   }
   if(view==='dashboard'){
@@ -939,10 +963,13 @@ function renderWorkspace(view=wsView){
     const r=settings.reports?.[year]||{};
     body.innerHTML=`<div class="wsStat"><div><b>${done.length}</b><span>Oxunan kitab</span></div><div><b>${fmt(pages)}</b><span>Səhifə</span></div><div><b>${fmt(hours)}</b><span>Audiokitab saatı</span></div><div><b>${settings.quotes.filter(x=>{const b=books.get(x.bookId);return b&&yOf(b.end)===year}).length}</b><span>Kitablardan sitat</span></div></div><form class="wsForm" data-ws-form="report"><h3>${year} — intellektual inkişaf hesabatı</h3><label class="f">Əsas öyrəndiklərim<textarea class="inp" name="lessons">${esc(r.lessons||'')}</textarea></label><label class="f">Düşüncəmdə dəyişənlər / əsas nəticələr<textarea class="inp" name="reflection">${esc(r.reflection||'')}</textarea></label><label class="f">Gələn il üçün intellektual istiqamət<textarea class="inp" name="next">${esc(r.next||'')}</textarea></label><div class="acts"><button class="btn pri">Hesabatı saxla</button></div></form>`;
   }
+  wsApplyPagination();
 }
 $('#workBtn').addEventListener('click',()=>{if(!uid){toast('Əvvəlcə hesabınıza daxil olun');return}$('#wsSearch').value='';renderWorkspace('dashboard');open('#workspaceOv')});
 $('#wsNav').addEventListener('click',e=>{const b=e.target.closest('[data-ws-view]');if(b)renderWorkspace(b.dataset.wsView)});
 $('#wsBody').addEventListener('click',async e=>{
+  const pg=e.target.closest('[data-ws-page]');
+  if(pg){const list=pg.parentElement.previousElementSibling;if(list&&list.classList.contains('wsList')){const idx=[...$('#wsBody').querySelectorAll('.wsList')].indexOf(list);const key=(wsView||'view')+':'+idx;wsPageState[key]=Math.max(1,Number(pg.dataset.wsPage)||1);wsApplyPagination();}return;}
   const expand=e.target.closest('[data-ws-expand]');
   if(expand){
     const wrap=expand.closest('.wsExpandableText'),sh=wrap.querySelector('.wsShort'),fu=wrap.querySelector('.wsFull');
@@ -955,6 +982,18 @@ $('#wsBody').addEventListener('click',async e=>{
   if(mn){const item=settings.topics.find(x=>x.id===mn.dataset.mapId),info=$('#wsMapInfo');
     if(item&&info){info.innerHTML=wsMapInfoHTML(item);info.classList.remove('note');document.querySelectorAll('#wsBody .wsMapNode').forEach(n=>n.classList.toggle('sel',n.dataset.mapId===item.id));info.scrollIntoView({block:'nearest',behavior:'smooth'})}
     return}
+  const quickEdit=e.target.closest('[data-ws-quick-edit]');
+  if(quickEdit){
+    const kind=quickEdit.dataset.wsQuickEdit,id=quickEdit.dataset.id;
+    const item=(settings[kind]||[]).find(x=>x.id===id);
+    if(item){
+      const field=kind==='people'?'name':'text';
+      const label=kind==='people'?'Adı redaktə et':kind==='quotes'?'Sitatı redaktə et':'Qeydi redaktə et';
+      const next=prompt(label,item[field]||'');
+      if(next!==null&&next.trim()){item[field]=next.trim();await putSettings();renderWorkspace('search');}
+    }
+    return;
+  }
   const etp=e.target.closest('[data-ws-edit-topic]');
   if(etp){wsTopicEdit=etp.dataset.id;renderWorkspace('topics');$('.wsDlg').scrollTop=0;$('#workspaceOv').scrollTop=0;return}
   if(e.target.closest('[data-ws-cancel-topic]')){wsTopicEdit=null;renderWorkspace('topics');return}
