@@ -455,10 +455,42 @@ function loadLocal(){books=new Map();settings={goals:{},decor:[],quotes:[],notes
 function saveLocal(){}
 const nowISO=()=>new Date().toISOString();
 const sbErr=e=>{const m=String(e?.message||e||'');return /JWT|session|token/i.test(m)?'Sessiya bitib, yenidən daxil olun':/fetch|network/i.test(m)?'İnternet bağlantısı yoxdur':m};
-async function putBook(b){b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();
-  if(!uid)return;const{error}=await sb.from('books').upsert({id:b.id,user_id:uid,data:b,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
-async function delBook(b){books.delete(b.id);render();saveLocal();
-  if(!uid)return;const{error}=await sb.from('books').delete().eq('id',b.id);if(error)toast('Silinmədi: '+sbErr(error));if(b.coverPath)sb.storage.from('covers').remove([b.coverPath])}
+function bookToDb(b){
+  const old=b._original_data&&typeof b._original_data==='object'?b._original_data:{};
+  return {
+    id:b.id,user_id:uid,title:b.title||'',author:b.author||null,
+    language:b.language||b.lang||null,genre:b.genre||null,format:b.format||'physical',status:b.status||'want',
+    total_pages:Number(b.pages)||null,reading_hours:Number(b.hours)||null,
+    rating:Number(b.score)||null,started_at:b.start||null,finished_at:b.end||null,
+    cover_url:b.cover||null,cover_path:b.coverPath||null,
+    spine_color:b.color||null,accent_color:b.accent||null,
+    shelf_order:Number.isFinite(Number(b.order))?Math.round(Number(b.order)):null,
+    is_favorite:!!b.favorite,original_data:{...old,...b,_reviewId:undefined,_reflectionId:undefined,_original_data:undefined},
+    created_at:b.createdAt?new Date(Number(b.createdAt)).toISOString():undefined,updated_at:nowISO()
+  };
+}
+async function saveBookText(b,type,text,idKey){
+  const content=String(text||'').trim();
+  if(!content){if(b[idKey]){const{error}=await sb.from('book_reviews').delete().eq('id',b[idKey]).eq('user_id',uid);if(error)throw error;b[idKey]=null}return}
+  const payload={user_id:uid,book_id:b.id,review_type:type,title:null,content,updated_at:nowISO()};
+  if(b[idKey]){const{error}=await sb.from('book_reviews').update(payload).eq('id',b[idKey]).eq('user_id',uid);if(error)throw error}
+  else{const{data,error}=await sb.from('book_reviews').insert({...payload,created_at:nowISO()}).select('id').single();if(error)throw error;b[idKey]=data.id}
+}
+async function putBook(b){
+  b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();if(!uid)return;
+  try{
+    const row=bookToDb(b);const{error}=await sb.from('library_books').upsert(row,{onConflict:'id'});if(error)throw error;
+    await saveBookText(b,'review',b.review??b.note,b._reviewIdKey||'_reviewId');
+    await saveBookText(b,'reflection',b.reflection,'_reflectionId');
+    books.set(b.id,b);
+  }catch(e){toast('Yadda saxlanmadı: '+sbErr(e))}
+}
+async function delBook(b){
+  books.delete(b.id);render();saveLocal();if(!uid)return;
+  const{error}=await sb.from('library_books').delete().eq('id',b.id).eq('user_id',uid);
+  if(error){toast('Silinmədi: '+sbErr(error));books.set(b.id,b);render();return}
+  if(b.coverPath)sb.storage.from('covers').remove([b.coverPath]);
+}
 async function putSettings(){render();saveLocal();if(!uid)return;const{error}=await sb.from('settings').upsert({user_id:uid,data:settings,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
 let loading=false;
 async function refreshPrivateImages(){
@@ -503,12 +535,36 @@ async function migrateLegacyQuotes(){
   if(changed){settings.migratedQuoteBookIds=[...migrated];await putSettings()}
 }
 async function loadAll(){if(loading||!uid)return;loading=true;
-  try{const[a,s2]=await Promise.all([sb.from('books').select('id,data'),sb.from('settings').select('data').maybeSingle()]);
-    if(a.error)throw a.error;books=new Map(a.data.map(r=>[r.id,r.data]));const d=s2.data?.data||{};
+  try{
+    const[a,rv,s2]=await Promise.all([
+      sb.from('library_books').select('*').eq('user_id',uid),
+      sb.from('book_reviews').select('*').eq('user_id',uid),
+      sb.from('settings').select('data').maybeSingle()
+    ]);
+    if(a.error)throw a.error;if(rv.error)throw rv.error;
+    const reviewMap=new Map(),reflectionMap=new Map();
+    for(const r of (rv.data||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||'')))){
+      const target=r.review_type==='reflection'?reflectionMap:reviewMap;
+      const prev=target.get(r.book_id);
+      if(!prev||String(r.created_at||'')>=String(prev.created_at||''))target.set(r.book_id,r);
+    }
+    books=new Map((a.data||[]).map(r=>{
+      const o=r.original_data&&typeof r.original_data==='object'?r.original_data:{};
+      const rr=reviewMap.get(r.id),rf=reflectionMap.get(r.id);
+      const b={...o,id:r.id,title:r.title||o.title||'',author:r.author||o.author||'',
+        language:r.language||o.language||o.lang||'',genre:r.genre||o.genre||'',format:r.format||o.format||'physical',status:r.status||o.status||'want',
+        pages:r.total_pages??o.pages??0,hours:r.reading_hours??o.hours??0,score:r.rating??o.score??0,
+        start:r.started_at||o.start||'',end:r.finished_at||o.end||'',cover:r.cover_url||o.cover||'',coverPath:r.cover_path||o.coverPath||'',
+        color:r.spine_color||o.color||'',accent:r.accent_color||o.accent||'',order:r.shelf_order??o.order??(Date.parse(r.created_at||'')||0),
+        createdAt:o.createdAt||Date.parse(r.created_at||'')||Date.now(),_original_data:o};
+      if(rr){b.review=rr.content;b._reviewId=rr.id}if(rf){b.reflection=rf.content;b._reflectionId=rf.id}
+      return [r.id,b];
+    }));
+    const d=s2.data?.data||{};
     settings={goals:{...(d.goals||{})},decor:cleanDecor(d.decor),quotes:Array.isArray(d.quotes)?d.quotes:[],notes:Array.isArray(d.notes)?d.notes:[],people:Array.isArray(d.people)?d.people:[],topics:Array.isArray(d.topics)?d.topics:[],reports:d.reports&&typeof d.reports==='object'?d.reports:{},migratedQuoteBookIds:Array.isArray(d.migratedQuoteBookIds)?d.migratedQuoteBookIds:[]};
     await refreshPrivateImages();normalizeWorkspace();await migrateLegacyQuotes();
-    mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()}
-  catch(e){toast('Kitablar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
+    mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()
+  }catch(e){toast('Kitablar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
   finally{loading=false}}
 let authMode='in';
 function showAuth(m){authMode=m;$('#aMsg').textContent='';
