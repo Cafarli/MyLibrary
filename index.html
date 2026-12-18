@@ -455,110 +455,31 @@ function loadLocal(){books=new Map();settings={goals:{},decor:[],quotes:[],notes
 function saveLocal(){}
 const nowISO=()=>new Date().toISOString();
 const sbErr=e=>{const m=String(e?.message||e||'');return /JWT|session|token/i.test(m)?'Sessiya bitib, yenidən daxil olun':/fetch|network/i.test(m)?'İnternet bağlantısı yoxdur':m};
-const dbKnown={books:new Set(),quotes:new Set(),notes:new Set(),people:new Set(),topics:new Set(),reviews:new Set(),goals:new Set(),reports:new Set(),decorations:new Set()};
-const goalDbIds={},reportDbIds={};
-const uuidRe=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const makeId=()=>crypto.randomUUID();
-const asUuid=id=>uuidRe.test(String(id||''))?String(id):makeId();
-const epochIso=v=>{if(!v)return nowISO();const n=Number(v);if(Number.isFinite(n)&&n>100000000000)return new Date(n).toISOString();const d=new Date(v);return Number.isNaN(d.getTime())?nowISO():d.toISOString()};
-const intOrNull=v=>{const n=Number.parseInt(String(v??''),10);return Number.isFinite(n)?n:null};
-const dateOrNull=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:null;
-const checkDb=(r)=>{if(r?.error)throw r.error;return r?.data};
-function bookToRow(b){
-  const n=Number(b.score??(b.rating?b.rating*2:0));
-  return {id:String(b.id),user_id:uid,title:String(b.title||'').trim(),author:b.author||null,original_title:b.originalTitle||null,
-    language:b.lang||null,genre:b.genre||null,format:b.format||'paper',status:b.status||'want',total_pages:intOrNull(b.pages),
-    reading_hours:Number(b.hours)||null,rating:Number.isFinite(n)&&n>0?n:null,started_at:dateOrNull(b.start),finished_at:dateOrNull(b.end),
-    cover_url:b.cover||null,cover_path:b.coverPath||null,spine_color:b.color||null,accent_color:b.accent||null,
-    shelf_order:Number.isInteger(Number(b.order))&&Math.abs(Number(b.order))<=2147483647?Number(b.order):null,
-    is_favorite:!!b.favorite,original_data:b,updated_at:nowISO()};
-}
-function rowToBook(r){
-  const o=r.original_data&&typeof r.original_data==='object'?r.original_data:{};
-  return {...o,id:String(r.id),title:r.title||o.title||'',author:r.author??o.author??'',lang:r.language||o.lang||'Azərbaycan',genre:r.genre??o.genre??'',
-    format:r.format||o.format||'paper',status:r.status||o.status||'want',pages:r.total_pages??o.pages??null,hours:r.reading_hours??o.hours??null,
-    score:r.rating??o.score??0,start:r.started_at||o.start||'',end:r.finished_at||o.end||'',cover:r.cover_url||o.cover||'',coverPath:r.cover_path||o.coverPath||'',
-    color:r.spine_color||o.color||'',accent:r.accent_color||o.accent||'',order:r.shelf_order??o.order??r.created_at??Date.now(),favorite:r.is_favorite??o.favorite??false,
-    createdAt:o.createdAt||new Date(r.created_at||Date.now()).getTime(),ar:o.ar};
-}
-async function syncBookReviews(b){
-  const current=bookReviewRows.filter(x=>x.book_id===b.id);
-  const specs=[['review',String(b.review??b.note??'').trim()],['reflection',String(b.reflection||'').trim()]];
-  for(const [type,content] of specs){
-    const old=current.find(x=>x.review_type===type);
-    if(content){
-      const row={id:old?.id||makeId(),user_id:uid,book_id:b.id,review_type:type,title:type==='review'?'Kitab incələməsi':'Şəxsi refleksiya',content,rating:null,is_favorite:false,updated_at:nowISO()};
-      checkDb(await sb.from('book_reviews').upsert(row,{onConflict:'id'}));
-      if(old)Object.assign(old,row);else bookReviewRows.push(row);
-      dbKnown.reviews.add(row.id);
-    }else if(old){checkDb(await sb.from('book_reviews').delete().eq('id',old.id).eq('user_id',uid));bookReviewRows=bookReviewRows.filter(x=>x.id!==old.id);dbKnown.reviews.delete(old.id)}
-  }
-}
-async function putBook(b){
-  b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();
-  if(!uid)return;
-  try{checkDb(await sb.from('library_books').upsert(bookToRow(b),{onConflict:'id'}));dbKnown.books.add(b.id);await syncBookReviews(b)}
-  catch(e){toast('Kitab yadda saxlanmadı: '+sbErr(e));throw e}
-}
-async function delBook(b){
-  const id=b.id;
-  settings.quotes.forEach(x=>{if(x.bookId===id)x.bookId=''});settings.notes.forEach(x=>{if(x.bookId===id)x.bookId=''});settings.topics.forEach(x=>{if(x.bookId===id)x.bookId=''});settings.people.forEach(x=>{x.bookIds=(x.bookIds||[]).filter(x=>x!==id)});
-  await putSettings();
-  books.delete(id);render();saveLocal();
-  if(!uid)return;
-  try{checkDb(await sb.from('book_reviews').delete().eq('book_id',id).eq('user_id',uid));checkDb(await sb.from('knowledge_sources').update({book_id:null}).eq('book_id',id).eq('user_id',uid));checkDb(await sb.from('library_books').delete().eq('id',id).eq('user_id',uid));dbKnown.books.delete(id);bookReviewRows=bookReviewRows.filter(x=>x.book_id!==id);if(b.coverPath)await sb.storage.from('covers').remove([b.coverPath])}
-  catch(e){toast('Kitab silinmədi: '+sbErr(e));throw e}
-}
-async function syncEntityRows(table,rows,key){
-  const seen=new Set();
-  for(const row of rows){row.id=asUuid(row.id);row.user_id=uid;seen.add(row.id);checkDb(await sb.from(table).upsert(row,{onConflict:'id'}))}
-  const known=dbKnown[key]||new Set();const gone=[...known].filter(id=>!seen.has(id));
-  if(gone.length)checkDb(await sb.from(table).delete().eq('user_id',uid).in('id',gone));
-  dbKnown[key]=seen;
-}
-function pageNumber(v){const n=intOrNull(v);return n!==null&&n>=0?n:null}
-function quoteRow(q){q.id=asUuid(q.id);return{id:q.id,user_id:uid,book_id:q.bookId||null,quote_text:q.text,page_number:pageNumber(q.page),personal_comment:q.comment||null,is_favorite:!!q.favorite,quoted_at:dateOrNull(q.quotedAt),legacy_id:q.legacyId||null,original_data:q.originalData||null,created_at:epochIso(q.createdAt),updated_at:nowISO()}}
-function noteRow(n){n.id=asUuid(n.id);const statuses={pending:'open',working:'in_progress',answered:'resolved',closed:'archived'};return{id:n.id,user_id:uid,book_id:n.bookId||null,note_type:n.type==='research'?'research':'unclear',title:n.title||null,content:n.text,page_number:pageNumber(n.page),status:statuses[n.status]||'open',resolved_at:['answered','closed'].includes(n.status)?nowISO():null,created_at:epochIso(n.createdAt),updated_at:nowISO()}}
-function personRow(p){p.id=asUuid(p.id);const bio=[p.bio||'',p.notes?`\n\n[Şəxsi qeydlər]\n${p.notes}`:''].filter(Boolean).join('');return{id:p.id,user_id:uid,full_name:p.name,alternative_names:[],birth_date:dateOrNull(p.birth),death_date:dateOrNull(p.death),profession:p.role||null,nationality:p.country||null,biography:bio||null,image_url:null,updated_at:nowISO()}}
-function topicRow(t){t.id=asUuid(t.id);return{id:t.id,user_id:uid,parent_id:null,name:t.name,description:t.description||null,color:null,icon:null,category:t.category||null,synthesis:t.synthesis||null,book_id:t.bookId||null,legacy_id:t.legacyId||null,original_data:t.originalData||null,updated_at:nowISO()}}
-async function replaceRelations(table,rows){
-  checkDb(await sb.from(table).delete().eq('user_id',uid));
-  if(rows.length)checkDb(await sb.from(table).insert(rows.map(x=>({...x,user_id:uid}))));
-}
-async function putSettings(){
-  render();saveLocal();if(!uid)return;
-  try{
-    normalizeWorkspace();
-    const quotes=settings.quotes.map(quoteRow),notes=settings.notes.map(noteRow),people=settings.people.map(personRow),topics=settings.topics.map(topicRow);
-    await syncEntityRows('quotes',quotes,'quotes');
-    await syncEntityRows('reading_notes',notes,'notes');
-    await syncEntityRows('people',people,'people');
-    await syncEntityRows('topics',topics,'topics');
-    const topicByName=new Map(settings.topics.map(t=>[t.name.toLocaleLowerCase('az'),t.id]));
-    const qt=[];settings.quotes.forEach(q=>(q.topics||[]).forEach(name=>{const tid=topicByName.get(String(name).toLocaleLowerCase('az'));if(tid)qt.push({quote_id:q.id,topic_id:tid})}));
-    await replaceRelations('quote_topics',qt);
-    const tr=[];settings.topics.forEach(t=>(t.related||[]).forEach(name=>{const target=topicByName.get(String(name).toLocaleLowerCase('az'));if(target&&target!==t.id)tr.push({source_topic_id:t.id,target_topic_id:target,relation_type:'related'})}));
-    await replaceRelations('topic_relations',tr);
-    const tl=[];settings.topics.forEach(t=>(t.timeline||[]).forEach((ev,i)=>{if(ev.when||ev.text)tl.push({id:makeId(),user_id:uid,topic_id:t.id,event_text:ev.text||'',event_when:ev.when||null,sort_order:i})}));
-    await replaceRelations('topic_timeline',tl);
-    const bp=[];settings.people.forEach(p=>(p.bookIds||[]).forEach(bookId=>{if(books.has(bookId))bp.push({id:makeId(),user_id:uid,book_id:bookId,person_id:p.id,relationship:'related'})}));
-    await replaceRelations('book_people',bp);
-    const goalRows=[];for(const [y,v] of Object.entries(settings.goals||{})){const n=Math.round(num(v));if(n){const id=goalDbIds[y]||makeId();goalDbIds[y]=id;goalRows.push({id,user_id:uid,year:Number(y),month:null,target_books:n,target_pages:null,target_hours:null,updated_at:nowISO()})}}
-    await syncEntityRows('reading_goals',goalRows,'goals');
-    const reportRows=[];for(const [y,v] of Object.entries(settings.reports||{})){const id=reportDbIds[y]||v.dbId||makeId();reportDbIds[y]=id;v.dbId=id;reportRows.push({id,user_id:uid,year:Number(y),summary:v.reflection||null,achievements:null,lessons_learned:v.lessons||null,areas_for_growth:v.next||null,updated_at:nowISO()})}
-    await syncEntityRows('annual_reports',reportRows,'reports');
-    const decRows=[];for(const d of settings.decor||[]){d.dbId=asUuid(d.dbId);decRows.push({id:d.dbId,user_id:uid,decoration_type:d.t,asset_url:d.path||null,position_x:Number(d.pos)||0,position_y:0,position_z:0,rotation_x:0,rotation_y:0,rotation_z:0,scale:1,configuration:{id:d.id,t:d.t,sec:d.sec,pos:d.pos,url:d.url||'',path:d.path||'',ar:d.ar||1,h:d.h||130}})}
-    await syncEntityRows('decorations',decRows,'decorations');
-  }catch(e){toast('Məlumat yadda saxlanmadı: '+sbErr(e));throw e}
-}
-let loading=false,bookReviewRows=[];
+async function putBook(b){b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();
+  if(!uid)return;const{error}=await sb.from('books').upsert({id:b.id,user_id:uid,data:b,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
+async function delBook(b){books.delete(b.id);render();saveLocal();
+  if(!uid)return;const{error}=await sb.from('books').delete().eq('id',b.id);if(error)toast('Silinmədi: '+sbErr(error));if(b.coverPath)sb.storage.from('covers').remove([b.coverPath])}
+async function putSettings(){render();saveLocal();if(!uid)return;const{error}=await sb.from('settings').upsert({user_id:uid,data:settings,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
+let loading=false;
 async function refreshPrivateImages(){
   if(!uid)return;
   const bucket=sb.storage.from('covers');
   const signed=async path=>{if(typeof path!=='string'||!path.startsWith(uid+'/'))return null;const{data,error}=await bucket.createSignedUrl(path,86400);return error?null:data?.signedUrl||null};
-  const jobs=[...books.values()].map(async b=>{if(b.coverPath){const url=await signed(b.coverPath);if(url)b.cover=url}});
+  const jobs=[...books.values()].map(async b=>{
+    let path=b.coverPath||'';
+    if(!path&&typeof b.cover==='string'&&b.cover.startsWith(SB_URL+'/storage/v1/object/public/covers/')){
+      try{path=decodeURIComponent(new URL(b.cover).pathname.split('/object/public/covers/')[1]||'')}catch(e){}
+    }
+    if(path){const url=await signed(path);if(url){b.coverPath=path;b.cover=url}}
+  });
   await Promise.all(jobs);
-  const decJobs=(settings.decor||[]).map(async d=>{if(d.path){const url=await signed(d.path);if(url)d.url=url}});
+  const decJobs=(settings.decor||[]).map(async d=>{
+    let path=d.path||'';
+    if(!path&&typeof d.url==='string'&&d.url.startsWith(SB_URL+'/storage/v1/object/public/covers/')){
+      try{path=decodeURIComponent(new URL(d.url).pathname.split('/object/public/covers/')[1]||'')}catch(e){}
+    }
+    if(path){const url=await signed(path);if(url){d.path=path;d.url=url}}
+  });
   await Promise.all(decJobs);
 }
 function cleanStr(v,n=4000){return typeof v==='string'?v.slice(0,n):''}
@@ -568,34 +489,26 @@ function normalizeWorkspace(){
   settings.notes=arr(settings.notes).filter(x=>x&&typeof x.id==='string'&&typeof x.text==='string').map(x=>({...x,text:cleanStr(x.text,6000),bookId:cleanStr(x.bookId,80),type:x.type==='research'?'research':'unclear',status:['pending','working','answered','closed'].includes(x.status)?x.status:'pending',page:cleanStr(String(x.page??''),30)}));
   settings.people=arr(settings.people).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string').map(x=>({...x,name:cleanStr(x.name,160),role:cleanStr(x.role,160),country:cleanStr(x.country,100),birth:cleanStr(x.birth,40),death:cleanStr(x.death,40),bio:cleanStr(x.bio,6000),notes:cleanStr(x.notes,4000),bookIds:Array.isArray(x.bookIds)?x.bookIds.slice(0,50):[]}));
   settings.topics=arr(settings.topics).filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string').map(x=>({...x,name:cleanStr(x.name,160),description:cleanStr(x.description,4000),synthesis:cleanStr(x.synthesis,6000),bookId:cleanStr(x.bookId,80),category:cleanStr(x.category,60).trim(),timeline:Array.isArray(x.timeline)?x.timeline.slice(0,40).map(t=>({when:cleanStr(t&&t.when,60),text:cleanStr(t&&t.text,600)})).filter(t=>t.when||t.text):[],related:Array.isArray(x.related)?x.related.slice(0,30).map(t=>cleanStr(t,160)):[]}));
-  settings.reports=settings.reports&&typeof settings.reports==='object'?settings.reports:{};
+  settings.reports=settings.reports&&typeof settings.reports==='object'?settings.reports:{};settings.migratedQuoteBookIds=Array.isArray(settings.migratedQuoteBookIds)?settings.migratedQuoteBookIds:[];
+}
+async function migrateLegacyQuotes(){
+  let changed=false;const migrated=new Set(settings.migratedQuoteBookIds||[]);
+  for(const b of books.values()){
+    const text=cleanStr(b.quote,6000).trim();
+    if(text&&!migrated.has(b.id)){
+      if(!settings.quotes.some(q=>q.legacyBookId===b.id))settings.quotes.push({id:'legacy-'+b.id,legacyBookId:b.id,text,bookId:b.id,page:'',topics:[],comment:'',createdAt:b.createdAt||Date.now()});
+      migrated.add(b.id);changed=true;
+    }
+  }
+  if(changed){settings.migratedQuoteBookIds=[...migrated];await putSettings()}
 }
 async function loadAll(){if(loading||!uid)return;loading=true;
-  try{
-    const names=['library_books','book_reviews','quotes','reading_notes','people','book_people','topics','quote_topics','topic_relations','topic_timeline','reading_goals','annual_reports','decorations'];
-    const results=await Promise.all(names.map(name=>sb.from(name).select('*')));
-    const data={};names.forEach((name,i)=>{data[name]=checkDb(results[i])||[]});
-    const rows=data.library_books;books=new Map(rows.map(r=>[String(r.id),rowToBook(r)]));dbKnown.books=new Set(rows.map(r=>String(r.id)));
-    bookReviewRows=data.book_reviews;dbKnown.reviews=new Set(bookReviewRows.map(r=>r.id));
-    const reviewMap=new Map();for(const r of bookReviewRows){const b=reviewMap.get(r.book_id)||{};if(r.review_type==='reflection')b.reflection=r.content;else b.review=r.content;reviewMap.set(r.book_id,b)}
-    for(const [id,v] of reviewMap){const b=books.get(id);if(b){b.review=v.review||b.review||'';b.reflection=v.reflection||b.reflection||''}}
-    const topicRows=data.topics,topicMap=new Map(topicRows.map(t=>[t.id,t]));
-    const timelineBy=new Map();for(const t of data.topic_timeline){const a=timelineBy.get(t.topic_id)||[];a.push({when:t.event_when||'',text:t.event_text||'',_sort:t.sort_order??0});timelineBy.set(t.topic_id,a)}
-    const relatedBy=new Map();for(const r of data.topic_relations){const a=relatedBy.get(r.source_topic_id)||[];const target=topicMap.get(r.target_topic_id);if(target)a.push(target.name);relatedBy.set(r.source_topic_id,a)}
-    settings.topics=topicRows.map(t=>({id:t.id,legacyId:t.legacy_id||'',originalData:t.original_data||null,name:t.name,description:t.description||'',synthesis:t.synthesis||'',bookId:t.book_id||'',category:t.category||'',related:relatedBy.get(t.id)||[],timeline:(timelineBy.get(t.id)||[]).sort((a,b)=>a._sort-b._sort).map(({when,text})=>({when,text}))}));
-    const quoteTopicBy=new Map();for(const r of data.quote_topics){const a=quoteTopicBy.get(r.quote_id)||[];const t=topicMap.get(r.topic_id);if(t)a.push(t.name);quoteTopicBy.set(r.quote_id,a)}
-    settings.quotes=data.quotes.map(q=>({id:q.id,legacyId:q.legacy_id||'',originalData:q.original_data||null,text:q.quote_text,bookId:q.book_id||'',page:q.page_number==null?'':String(q.page_number),comment:q.personal_comment||'',favorite:!!q.is_favorite,quotedAt:q.quoted_at||'',topics:quoteTopicBy.get(q.id)||[],createdAt:new Date(q.created_at||Date.now()).getTime()}));
-    const noteStatus={open:'pending',in_progress:'working',resolved:'answered',archived:'closed'};
-    settings.notes=data.reading_notes.map(n=>({id:n.id,text:n.content,bookId:n.book_id||'',page:n.page_number==null?'':String(n.page_number),type:n.note_type==='research'?'research':'unclear',status:noteStatus[n.status]||'pending',title:n.title||'',createdAt:new Date(n.created_at||Date.now()).getTime()}));
-    const peopleBy=new Map();for(const r of data.book_people){const a=peopleBy.get(r.person_id)||[];a.push(r.book_id);peopleBy.set(r.person_id,a)}
-    settings.people=data.people.map(p=>{const bio=String(p.biography||''),marker='\n\n[Şəxsi qeydlər]\n',at=bio.indexOf(marker);return{id:p.id,name:p.full_name,role:p.profession||'',country:p.nationality||'',birth:p.birth_date||'',death:p.death_date||'',bio:at<0?bio:bio.slice(0,at),notes:at<0?'':bio.slice(at+marker.length),bookIds:peopleBy.get(p.id)||[]}});
-    settings.goals={};for(const g of data.reading_goals){if(g.month==null||g.month===0){settings.goals[g.year]=g.target_books;goalDbIds[g.year]=g.id}}
-    settings.reports={};for(const r of data.annual_reports){settings.reports[r.year]={lessons:r.lessons_learned||'',reflection:r.summary||r.achievements||'',next:r.areas_for_growth||'',updatedAt:new Date(r.updated_at||Date.now()).getTime(),dbId:r.id};reportDbIds[r.year]=r.id}
-    settings.decor=data.decorations.map(r=>{const c=r.configuration&&typeof r.configuration==='object'?r.configuration:{};const path=c.path||r.asset_url||'';return{id:c.id||r.id,dbId:r.id,t:c.t||r.decoration_type,sec:c.sec||'done',pos:c.pos??r.position_x??0,url:c.url||(path?SB_URL+'/storage/v1/object/sign/covers/'+path:''),path,ar:c.ar||1,h:c.h||130}});
-    normalizeWorkspace();settings.decor=cleanDecor(settings.decor).map(d=>({...d,dbId:settings.decor.find(x=>x.id===d.id)?.dbId||null}));
-    dbKnown.quotes=new Set(data.quotes.map(x=>x.id));dbKnown.notes=new Set(data.reading_notes.map(x=>x.id));dbKnown.people=new Set(data.people.map(x=>x.id));dbKnown.topics=new Set(data.topics.map(x=>x.id));dbKnown.goals=new Set(data.reading_goals.filter(x=>x.month==null||x.month===0).map(x=>x.id));dbKnown.reports=new Set(data.annual_reports.map(x=>x.id));dbKnown.decorations=new Set(data.decorations.map(x=>x.id));
-    await refreshPrivateImages();mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render();
-  }catch(e){toast('Məlumatlar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
+  try{const[a,s2]=await Promise.all([sb.from('books').select('id,data'),sb.from('settings').select('data').maybeSingle()]);
+    if(a.error)throw a.error;books=new Map(a.data.map(r=>[r.id,r.data]));const d=s2.data?.data||{};
+    settings={goals:{...(d.goals||{})},decor:cleanDecor(d.decor),quotes:Array.isArray(d.quotes)?d.quotes:[],notes:Array.isArray(d.notes)?d.notes:[],people:Array.isArray(d.people)?d.people:[],topics:Array.isArray(d.topics)?d.topics:[],reports:d.reports&&typeof d.reports==='object'?d.reports:{},migratedQuoteBookIds:Array.isArray(d.migratedQuoteBookIds)?d.migratedQuoteBookIds:[]};
+    await refreshPrivateImages();normalizeWorkspace();await migrateLegacyQuotes();
+    mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()}
+  catch(e){toast('Kitablar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
   finally{loading=false}}
 let authMode='in';
 function showAuth(m){authMode=m;$('#aMsg').textContent='';
@@ -655,7 +568,7 @@ const DEC={
 const decSVG=(t,cls='')=>{const d=DEC[t];return `<svg class="${cls}" viewBox="0 0 ${d.vw} 100" aria-hidden="true">${d.svg}</svg>`};
 const decW=t=>Math.round(DEC[t].vw/100*DEC[t].h);
 function decItem(d){if(d.t==='img'){const h=d.h||130,w=Math.round(h*(d.ar||1));return{w:w+12,html:`<button class="dec" data-dec="${esc(d.id)}" style="width:${w}px;height:${h}px" aria-label="Öz əşyam"><img src="${esc(d.url)}" alt=""></button>`}}const t=DEC[d.t];return{w:decW(d.t)+12,html:`<button class="dec${t.glow?' glow':''}" data-dec="${esc(d.id)}" style="width:${decW(d.t)}px;height:${t.h}px" aria-label="${t.n}">${decSVG(d.t)}</button>`}}
-const cleanDecor=a=>Array.isArray(a)?a.filter(d=>d&&(DEC[d.t]||(d.t==='img'&&okUrl(d.url)))&&typeof d.id==='string'&&/^[\w-]{1,40}$/.test(d.id)).map(d=>{const o={id:d.id,dbId:d.dbId||null,t:d.t,sec:BOOKSECS.includes(d.sec)?d.sec:'done',pos:Math.max(0,Math.round(+d.pos||0))};if(d.t==='img'){o.url=d.url;o.path=typeof d.path==='string'?d.path:'';o.ar=Math.min(4,Math.max(.2,+d.ar||1));o.h=[90,130,170].includes(+d.h)?+d.h:130}return o}):[];
+const cleanDecor=a=>Array.isArray(a)?a.filter(d=>d&&(DEC[d.t]||(d.t==='img'&&okUrl(d.url)))&&typeof d.id==='string'&&/^[\w-]{1,40}$/.test(d.id)).map(d=>{const o={id:d.id,t:d.t,sec:BOOKSECS.includes(d.sec)?d.sec:'done',pos:Math.max(0,Math.round(+d.pos||0))};if(d.t==='img'){o.url=d.url;o.path=typeof d.path==='string'?d.path:'';o.ar=Math.min(4,Math.max(.2,+d.ar||1));o.h=[90,130,170].includes(+d.h)?+d.h:130}return o}):[];
 
 /* ---------- scene ---------- */
 const BOOKSECS=['reading','want','done'],STATS=['monthly','yearly','split'],ORDER=[...BOOKSECS,...STATS];
@@ -715,9 +628,9 @@ function render(){
   const done=all.filter(b=>b.status==='done');
   const yrs=new Set([CY,year]);done.forEach(b=>b.end&&yrs.add(yOf(b.end)));
   $('#yr').innerHTML=[...yrs].sort((a,b)=>b-a).map(y=>`<option value="${y}"${y===year?' selected':''}>${y}</option>`).join('');
-  const reading=all.filter(b=>b.status==='reading').sort((a,b)=>ord(b)-ord(a));
-  const want=all.filter(b=>b.status==='want').sort((a,b)=>ord(b)-ord(a));
-  const doneAll=done.slice().sort((a,b)=>ord(b)-ord(a));
+  const reading=all.filter(b=>b.status==='reading').sort(newestFirst);
+  const want=all.filter(b=>b.status==='want').sort(newestFirst);
+  const doneAll=done.slice().sort(newestFirst);
   const inY=done.filter(b=>yOf(b.end)===year).sort((a,b)=>a.end.localeCompare(b.end));
   const goal=+settings.goals?.[year]||0,pct=goal?Math.min(100,Math.round(inY.length/goal*100)):0;
   $('#sum').textContent=mode==='loading'?'Rəflər hazırlanır…':`${year}: ${inY.length} kitab oxunub${goal?' · hədəf '+goal:''} · ${reading.length} kitab oxunur`;
@@ -822,6 +735,7 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();
   const st=$('#fStatus').value;let end=st==='done'?($('#fEnd').value||todayISO()):'';const start=$('#fStart').value;
   if(start&&end&&end<start){$('#fErr').textContent='Bitirmə tarixi başlama tarixindən əvvəl ola bilməz.';return}
   const b={...(editing||{}),id:editing?editing.id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),createdAt:editing?.createdAt||Date.now(),
+    order:editing?(editing.order??editing.createdAt??Date.now()):Date.now(),
     title,author:$('#fAuthor').value.trim(),status:st,format:$('#fFormat').value,lang:$('#fLang').value,genre:$('#fGenre').value.trim(),
     pages:num($('#fPages').value)||null,hours:num($('#fHours').value)||null,start,end,score:+$('#fScore').value,review:$('#fReview').value.trim(),reflection:$('#fReflection').value.trim(),color:$('#fColor').value};delete b.rating;delete b.note;delete b.quote;
   if(editing&&editing.status!==st)b.order=Date.now();if(st!=='done')b.end='';if(pendingPal){b.accent=pendingPal.accent;b.ar=pendingPal.ar}else if(pendingCover===null){b.ar=null;b.accent=''}
@@ -870,7 +784,10 @@ $('#addBtn').addEventListener('click',()=>openForm(null,'reading'));
 $('#q').addEventListener('input',e=>{query=e.target.value.trim();render()});
 $('#yr').addEventListener('change',e=>{year=+e.target.value;render()});
 async function setGoal(n){n=Math.round(num(n));if(!n){toast('Hədəf üçün rəqəm yazın');return}settings={...settings,goals:{...settings.goals,[year]:Math.min(n,365)}};await putSettings();toast('Hədəf təyin edildi: '+n+' kitab')}
-const listOf=st=>[...books.values()].filter(x=>x.status===st).sort((a,b)=>ord(b)-ord(a));
+// Rəflərdə kitablar əlavə olunma tarixinə görə yenidən köhnəyə düzülür.
+const addedAt=b=>Number(b.createdAt)||Number(b.order)||0;
+const newestFirst=(a,b)=>addedAt(b)-addedAt(a);
+const listOf=st=>[...books.values()].filter(x=>x.status===st).sort(newestFirst);
 async function placeBefore(b,target){const L=listOf(b.status).filter(x=>x.id!==b.id);const i=target?L.findIndex(x=>x.id===target.id):L.length;
   const prev=L[i-1],next=L[i];const o=next&&prev?(ord(prev)+ord(next))/2:next?ord(next)+1:prev?ord(prev)-1:Date.now();await putBook({...b,order:o})}
 async function moveBook(b,d){const L=listOf(b.status),i=L.findIndex(x=>x.id===b.id),j=i+d;if(j<0||j>=L.length){toast(d<0?'Kitab artıq ən əvvəldədir':'Kitab artıq ən sondadır');return}
@@ -949,7 +866,7 @@ $('#bakDo').addEventListener('click',async()=>{let d;try{d=JSON.parse($('#bakIn'
 
 /* ---------- journal & knowledge workspace ---------- */
 let wsView='dashboard',wsLastView='dashboard',wsTopicEdit=null;
-const wsId=()=>crypto.randomUUID();
+const wsId=()=>`w${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`;
 const wsBookName=id=>{const b=books.get(id);return b?b.title:'Kitabla əlaqələndirilməyib'};
 const wsBookSelect=(id='')=>`<option value="">Kitab seçin (istəyə bağlı)</option>${[...books.values()].sort((a,b)=>a.title.localeCompare(b.title,'az')).map(b=>`<option value="${esc(b.id)}"${b.id===id?' selected':''}>${esc(b.title)}${b.author?' — '+esc(b.author):''}</option>`).join('')}`;
 const wsBookMulti=()=>[...books.values()].sort((a,b)=>a.title.localeCompare(b.title,'az')).map(b=>`<option value="${esc(b.id)}">${esc(b.title)}${b.author?' — '+esc(b.author):''}</option>`).join('');
