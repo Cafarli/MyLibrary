@@ -786,7 +786,7 @@ $('#yr').addEventListener('change',e=>{year=+e.target.value;render()});
 async function setGoal(n){n=Math.round(num(n));if(!n){toast('Hədəf üçün rəqəm yazın');return}settings={...settings,goals:{...settings.goals,[year]:Math.min(n,365)}};await putSettings();toast('Hədəf təyin edildi: '+n+' kitab')}
 // Rəflərdə kitablar əlavə olunma tarixinə görə yenidən köhnəyə düzülür.
 const addedAt=b=>Number(b.createdAt)||Number(b.order)||0;
-const newestFirst=(a,b)=>addedAt(b)-addedAt(a);
+const newestFirst=(a,b)=>ord(b)-ord(a);
 const listOf=st=>[...books.values()].filter(x=>x.status===st).sort(newestFirst);
 async function placeBefore(b,target){const L=listOf(b.status).filter(x=>x.id!==b.id);const i=target?L.findIndex(x=>x.id===target.id):L.length;
   const prev=L[i-1],next=L[i];const o=next&&prev?(ord(prev)+ord(next))/2:next?ord(next)+1:prev?ord(prev)-1:Date.now();await putBook({...b,order:o})}
