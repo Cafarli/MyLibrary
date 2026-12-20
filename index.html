@@ -556,8 +556,12 @@ async function loadAll(){if(loading||!uid)return;loading=true;
         pages:r.total_pages??o.pages??0,hours:r.reading_hours??o.hours??0,score:r.rating??o.score??0,
         start:r.started_at||o.start||'',end:r.finished_at||o.end||'',cover:r.cover_url||o.cover||'',coverPath:r.cover_path||o.coverPath||'',
         color:r.spine_color||o.color||'',accent:r.accent_color||o.accent||'',order:r.shelf_order??o.order??(Date.parse(r.created_at||'')||0),
-        createdAt:o.createdAt||Date.parse(r.created_at||'')||Date.now(),_original_data:o};
-      if(rr){b.review=rr.content;b._reviewId=rr.id}if(rf){b.reflection=rf.content;b._reflectionId=rf.id}
+        createdAt:o.createdAt||Date.parse(r.created_at||'')||Date.now(),_original_data:o,
+        // Incələmə və refleksiya yalnız book_reviews cədvəlindən götürülür.
+        // original_data daxilində qalmış köhnə mətnlər UI-da saxta əlavə qeydlər yaratmamalıdır.
+        review:rr?.content||'',note:'',reflection:rf?.content||''};
+      if(rr)b._reviewId=rr.id;
+      if(rf)b._reflectionId=rf.id;
       return [r.id,b];
     }));
     const d=s2.data?.data||{};
