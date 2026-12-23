@@ -493,6 +493,7 @@ async function delBook(b){
 }
 async function putSettings(){render();saveLocal();if(!uid)return;const{error}=await sb.from('settings').upsert({user_id:uid,data:settings,updated_at:nowISO()});if(error)toast('Yadda saxlanmadı: '+sbErr(error))}
 let loading=false;
+let lastDataLoadAt=0;
 async function refreshPrivateImages(){
   if(!uid)return;
   const bucket=sb.storage.from('covers');
@@ -567,7 +568,7 @@ async function loadAll(){if(loading||!uid)return;loading=true;
     const d=s2.data?.data||{};
     settings={goals:{...(d.goals||{})},decor:cleanDecor(d.decor),quotes:Array.isArray(d.quotes)?d.quotes:[],notes:Array.isArray(d.notes)?d.notes:[],people:Array.isArray(d.people)?d.people:[],topics:Array.isArray(d.topics)?d.topics:[],reports:d.reports&&typeof d.reports==='object'?d.reports:{},migratedQuoteBookIds:Array.isArray(d.migratedQuoteBookIds)?d.migratedQuoteBookIds:[]};
     await refreshPrivateImages();normalizeWorkspace();await migrateLegacyQuotes();
-    mode='sb';$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()
+    mode='sb';lastDataLoadAt=Date.now();$('#saveNote').textContent='Məlumatlarınız Supabase hesabınızda RLS ilə qorunan şəxsi hesabınızda saxlanılır.';saveLocal();render()
   }catch(e){toast('Kitablar yüklənmədi: '+sbErr(e));if(mode==='loading'){loadLocal();mode='cache';render()}}
   finally{loading=false}}
 let authMode='in';
@@ -597,7 +598,12 @@ async function init(){
   loadLocal();$('#legacyBox').hidden=!legacyCache;render();
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((ev,ses)=>setTimeout(()=>onSession(ev,ses),0));
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&uid)loadAll()});
+  // Tab hər dəfə yenidən aktivləşəndə bütün kitabları və üzlükləri
+  // təkrar yükləmə. İmzalı şəkil URL-ləri 24 saatlıqdır; yalnız
+  // müddət bitməyə yaxın olduqda məlumatları yenilə.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible'&&uid&&Date.now()-lastDataLoadAt>23*60*60*1000)loadAll()
+  });
 }
 
 /* ---------- pieces ---------- */
@@ -644,12 +650,18 @@ function buildWall(SC){
   const vw=innerWidth,mob=vw<760,{h:ah}=avail();
   const cw=mob?Math.max(320,vw-28):1000,ch=mob?400:300,pil=mob?26:44,pk=mob?24:30,crown=mob?40:64,rail=mob?70:100,base=mob?50:80;
   let best=null;
-  for(let C=mob?2:3;C<=(mob?3:5);C++){const grid={},nR=SC.reading.length,nW=SC.want.length;
-    for(let i=0;i<nR;i++)grid[i+',0']='reading.'+i;for(let i=0;i<nW;i++)grid[i+',1']='want.'+i;
-    let r=0,c=0,RT=Math.max(nR,nW);
-    for(let i=0;i<SC.done.length;i++){while(grid[r+','+c]){c++;if(c>=C){c=0;r++}}grid[r+','+c]='done.'+i;RT=Math.max(RT,r+1)}
-    const R=RT+SR(C),W=C*cw+(C+1)*pil,H=crown+R*(ch+pk)+rail+base,s=Math.min(vw/W,ah/H);
-    if(!best||s>best.s*1.02)best={C,grid,RT,R,W,H,s}}
+  for(let C=mob?2:3;C<=(mob?3:5);C++){
+    // Status qrupları rəflərdə ardıcıl yerləşir: əvvəl oxuyuram, sonra
+    // oxumaq istəyirəm, onların ardınca isə oxuduqlarım.
+    const grid={},ordered=[
+      ...SC.reading.map((_,i)=>'reading.'+i),
+      ...SC.want.map((_,i)=>'want.'+i),
+      ...SC.done.map((_,i)=>'done.'+i)
+    ];
+    ordered.forEach((id,i)=>{const r=Math.floor(i/C),c=i%C;grid[r+','+c]=id});
+    const RT=Math.ceil(ordered.length/C),R=RT+SR(C),W=C*cw+(C+1)*pil,H=crown+R*(ch+pk)+rail+base,s=Math.min(vw/W,ah/H);
+    if(!best||s>best.s*1.02)best={C,grid,RT,R,W,H,s}
+  }
   const{C,grid,RT,R,W,H}=best;L={cw,ch,pk,WW:W,WH:H};
   const Y=r=>crown+r*(ch+pk)+(r>=RT?rail:0),X=c=>pil+c*(cw+pil);
   let h=`<div class="crown2" style="height:${crown}px"></div>`;
