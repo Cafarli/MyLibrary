@@ -464,7 +464,8 @@ function bookToDb(b){
     rating:Number(b.score)||null,started_at:b.start||null,finished_at:b.end||null,
     cover_url:b.cover||null,cover_path:b.coverPath||null,
     spine_color:b.color||null,accent_color:b.accent||null,
-    shelf_order:Number.isFinite(Number(b.order))?Math.round(Number(b.order)):null,
+    // shelf_order PostgreSQL INTEGER-dir: Date.now() millisaniyəsini saniyəyə çeviririk.
+    shelf_order:Number.isFinite(Number(b.order))?Math.round(Number(b.order)/1000):null,
     is_favorite:!!b.favorite,original_data:{...old,...b,_reviewId:undefined,_reflectionId:undefined,_original_data:undefined},
     created_at:b.createdAt?new Date(Number(b.createdAt)).toISOString():undefined,updated_at:nowISO()
   };
@@ -477,13 +478,19 @@ async function saveBookText(b,type,text,idKey){
   else{const{data,error}=await sb.from('book_reviews').insert({...payload,created_at:nowISO()}).select('id').single();if(error)throw error;b[idKey]=data.id}
 }
 async function putBook(b){
-  b=JSON.parse(JSON.stringify(b));books.set(b.id,b);render();saveLocal();if(!uid)return;
+  b=JSON.parse(JSON.stringify(b));
+  const previous=books.get(b.id);
+  books.set(b.id,b);render();saveLocal();
+  if(!uid)return true;
   try{
     const row=bookToDb(b);const{error}=await sb.from('library_books').upsert(row,{onConflict:'id'});if(error)throw error;
     await saveBookText(b,'review',b.review??b.note,b._reviewIdKey||'_reviewId');
     await saveBookText(b,'reflection',b.reflection,'_reflectionId');
-    books.set(b.id,b);
-  }catch(e){toast('Yadda saxlanmadı: '+sbErr(e))}
+    books.set(b.id,b);saveLocal();return true;
+  }catch(e){
+    if(previous)books.set(b.id,previous);else books.delete(b.id);
+    render();saveLocal();toast('Yadda saxlanmadı: '+sbErr(e));return false;
+  }
 }
 async function delBook(b){
   books.delete(b.id);render();saveLocal();if(!uid)return;
@@ -556,7 +563,9 @@ async function loadAll(){if(loading||!uid)return;loading=true;
         language:r.language||o.language||o.lang||'',genre:r.genre||o.genre||'',format:r.format||o.format||'physical',status:r.status||o.status||'want',
         pages:r.total_pages??o.pages??0,hours:r.reading_hours??o.hours??0,score:r.rating??o.score??0,
         start:r.started_at||o.start||'',end:r.finished_at||o.end||'',cover:r.cover_url||o.cover||'',coverPath:r.cover_path||o.coverPath||'',
-        color:r.spine_color||o.color||'',accent:r.accent_color||o.accent||'',order:r.shelf_order??o.order??(Date.parse(r.created_at||'')||0),
+        color:r.spine_color||o.color||'',accent:r.accent_color||o.accent||'',
+        // DB-də shelf_order saniyə ilə saxlanılır; UI daxilində millisaniyəyə qaytarılır.
+        order:r.shelf_order!=null?Number(r.shelf_order)*1000:(o.order??(Date.parse(r.created_at||'')||0)),
         createdAt:o.createdAt||Date.parse(r.created_at||'')||Date.now(),_original_data:o,
         // Incələmə və refleksiya yalnız book_reviews cədvəlindən götürülür.
         // original_data daxilində qalmış köhnə mətnlər UI-da saxta əlavə qeydlər yaratmamalıdır.
@@ -613,7 +622,26 @@ const EAR='<svg class="ear" viewBox="0 0 24 24" fill="none" stroke="currentColor
 function match(b){if(!query)return true;const q=query.toLocaleLowerCase('az');return (b.title+' '+(b.author||'')).toLocaleLowerCase('az').includes(q)}
 function spine(b){const c=colOf(b),d=dims(b),m=match(b);
   return `<button class="bk${b.format==='audio'?' au':''}${query?(m?' hit':' dim'):''}" draggable="true" data-id="${esc(b.id)}" style="--c:${c};--t:${txtOf(c)};--w:${d.w}px;--h:${d.h}px${isHex(b.accent)?';--a:'+b.accent:''}" title="${esc(b.title)}${b.author?' — '+esc(b.author):''}"><i class="rib ${b.status==='want'?'y':b.status==='reading'?'bm':'g'}"></i><span>${esc(b.title)}</span>${b.format==='audio'?EAR:''}</button>`}
-function coverHTML(b){if(okUrl(b.cover))return `<img src="${esc(b.cover)}" alt="">`;const c=colOf(b);return `<div class="gen" style="--c:${c};--t:${txtOf(c)}"><b>${esc(b.title)}</b><i>${esc(b.author||'')}</i></div>`}
+function coverHTML(b){
+  if(okUrl(b.cover))return `<img src="${esc(b.cover)}" data-cover-path="${esc(b.coverPath||'')}" alt="">`;
+  const c=colOf(b);return `<div class="gen" style="--c:${c};--t:${txtOf(c)}"><b>${esc(b.title)}</b><i>${esc(b.author||'')}</i></div>`
+}
+// Müvəqqəti signed URL vaxtı bitibsə, yalnız həmin şəkli yenidən imzala.
+document.addEventListener('error',async e=>{
+  const img=e.target;
+  if(!(img instanceof HTMLImageElement)||!img.matches('img[data-cover-path]')||img.dataset.coverRetried)return;
+  const path=img.dataset.coverPath;
+  if(!uid||!path||!path.startsWith(uid+'/'))return;
+  img.dataset.coverRetried='1';
+  try{
+    const{data,error}=await sb.storage.from('covers').createSignedUrl(path,86400);
+    if(error||!data?.signedUrl)throw error||new Error('Şəkil tapılmadı');
+    img.src=data.signedUrl;
+  }catch(err){
+    const b=[...books.values()].find(x=>x.coverPath===path);
+    if(b){const c=colOf(b);img.outerHTML=`<div class="gen" style="--c:${c};--t:${txtOf(c)}"><b>${esc(b.title)}</b><i>${esc(b.author||'')}</i></div>`}
+  }
+},true);
 function face(b){const c=colOf(b);const days=b.start?Math.max(1,Math.round((Date.now()-new Date(b.start))/864e5)):0;
   return `<button class="face${query&&!match(b)?' dim':''}" draggable="true" data-id="${esc(b.id)}" style="--c:${c};--t:${txtOf(c)};width:${faceW(b)}px" title="${esc(b.title)}"><i class="rib bm"></i>${coverHTML(b)}<span class="prog">${b.format==='audio'?'🎧 ':''}${days?days+' gündür':'Oxunur'}</span></button>`}
 const stack=(list)=>{const show=list.slice(0,12);return `<div class="stk">${show.map(b=>`<i class="lay" style="--c:${colOf(b)};width:${55+hash(b.id)%35}%"></i>`).join('')}${list.length>12?`<i class="lay x">+${list.length-12}</i>`:''}</div>`};
@@ -815,7 +843,7 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();
   try{const oldPath=editing?.coverPath;
     if(pendingCover===null){b.cover='';b.coverPath='';if(oldPath&&uid)sb.storage.from('covers').remove([oldPath])}
     else if(pendingCover){const up=await uploadCover(b.id,pendingCover.blob);if(up){b.cover=up.url;b.coverPath=up.path;if(oldPath&&oldPath!==up.path)sb.storage.from('covers').remove([oldPath])}else{b.cover=pendingCover.data;b.coverPath=''}}
-    const old=editing;const enteredQuotes=collectBookQuotes();const previousQuotes=settings.quotes.filter(q=>q.bookId===b.id);settings.quotes=settings.quotes.filter(q=>q.bookId!==b.id);enteredQuotes.forEach(q=>{const prior=previousQuotes.find(p=>p.id===q.id)||previousQuotes.find(p=>p.text===q.text);settings.quotes.push({...prior,id:prior?.id||wsId(),text:q.text,bookId:b.id,page:q.page,topics:prior?.topics||[],comment:prior?.comment||'',createdAt:prior?.createdAt||Date.now()})});close('#formOv');await putBook(b);await putSettings();try{goBook(b)}catch(x){}toast(old?'Dəyişikliklər yadda saxlandı':'Kitab rəfə qoyuldu');
+    const old=editing;const enteredQuotes=collectBookQuotes();const previousQuotes=settings.quotes.filter(q=>q.bookId===b.id);settings.quotes=settings.quotes.filter(q=>q.bookId!==b.id);enteredQuotes.forEach(q=>{const prior=previousQuotes.find(p=>p.id===q.id)||previousQuotes.find(p=>p.text===q.text);settings.quotes.push({...prior,id:prior?.id||wsId(),text:q.text,bookId:b.id,page:q.page,topics:prior?.topics||[],comment:prior?.comment||'',createdAt:prior?.createdAt||Date.now()})});close('#formOv');const saved=await putBook(b);if(!saved){open('#formOv');return}await putSettings();try{goBook(b)}catch(x){}toast(old?'Dəyişikliklər yadda saxlandı':'Kitab rəfə qoyuldu');
     }
   catch(err){$('#fErr').textContent='Kitab yadda saxlanmadı. Yenidən cəhd edin.'}
   finally{$('#fSave').disabled=false}});
@@ -861,7 +889,7 @@ const addedAt=b=>Number(b.createdAt)||Number(b.order)||0;
 const newestFirst=(a,b)=>ord(b)-ord(a);
 const listOf=st=>[...books.values()].filter(x=>x.status===st).sort(newestFirst);
 async function placeBefore(b,target){const L=listOf(b.status).filter(x=>x.id!==b.id);const i=target?L.findIndex(x=>x.id===target.id):L.length;
-  const prev=L[i-1],next=L[i];const o=next&&prev?(ord(prev)+ord(next))/2:next?ord(next)+1:prev?ord(prev)-1:Date.now();await putBook({...b,order:o})}
+  const prev=L[i-1],next=L[i];const o=next&&prev?(ord(prev)+ord(next))/2:next?ord(next)+1:prev?ord(prev)-1:Date.now();return await putBook({...b,order:o})}
 async function moveBook(b,d){const L=listOf(b.status),i=L.findIndex(x=>x.id===b.id),j=i+d;if(j<0||j>=L.length){toast(d<0?'Kitab artıq ən əvvəldədir':'Kitab artıq ən sondadır');return}
   await placeBefore(b,d<0?L[j]:L[j+1]||null);goBook(b)}
 let dragId=null;
@@ -871,7 +899,7 @@ $('#wall').addEventListener('dragover',e=>{if(!dragId)return;const t=e.target.cl
 $('#wall').addEventListener('drop',async e=>{if(!dragId)return;e.preventDefault();const b=books.get(dragId),t=e.target.closest('[data-id],.slot');if(!b||!t)return;
   const tb=t.dataset.id?books.get(t.dataset.id):null;
   if(tb&&tb.status!==b.status){toast('Kitabı yalnız öz rəfi daxilində sürükləyin. Rəfini dəyişmək üçün kitabı açın');return}
-  if(tb&&tb.id===b.id)return;await placeBefore(b,tb);toast('Kitabın yeri dəyişdi')});
+  if(tb&&tb.id===b.id)return;if(await placeBefore(b,tb))toast('Kitabın yeri dəyişdi')});
 $('#wall').addEventListener('click',e=>{const t=e.target,c=t.closest('.cmp.fn');if(!c)return;const id=c.dataset.cmp;
   if(focus!==id){e.preventDefault();go(id);return}
   const dc=t.closest('[data-dec]');if(dc){openDec(dc.dataset.dec);return}
